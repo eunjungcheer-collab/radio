@@ -175,7 +175,19 @@ async function play(st) {
       const md = new chrome.cast.media.GenericMediaMetadata();
       md.title = st.name; md.subtitle = st.sub;
       info.metadata = md;
-      await session.loadMedia(new chrome.cast.media.LoadRequest(info));
+      const req = new chrome.cast.media.LoadRequest(info);
+      req.autoplay = true;
+      await session.loadMedia(req);
+      // 허브가 일시정지 상태로 받으면 재생 명령을 한 번 더 보냄
+      const kick = () => {
+        try {
+          const ms = session.getMediaSession();
+          if (ms && ms.playerState !== chrome.cast.media.PlayerState.PLAYING) {
+            ms.play(new chrome.cast.media.PlayRequest(), () => {}, () => {});
+          }
+        } catch (e) {}
+      };
+      setTimeout(kick, 800); setTimeout(kick, 2500);
       say(st.name + ' 재생합니다');
       return;
     } catch (e) {
