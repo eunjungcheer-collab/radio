@@ -71,6 +71,7 @@
   <p class="hint">빈칸은 건너뜁니다. 저장하면 숫자 키 1~9에 이 순서로 연결됩니다.</p>
   <div id="presetBox"></div>
   <label style="margin-top:12px"><input id="hubvoice" type="checkbox" style="width:auto"> 허브에서도 방송 이름 안내 (시험 기능)</label>
+  <label style="margin-top:12px">허브 전용 수신기 앱 ID (있으면 "이전"과 안내 음성이 함께 됨)<input id="appid" type="text" placeholder="예: 1A2B3C4D" autocomplete="off"></label>
   <label style="margin-top:12px"><input id="vq" type="checkbox" style="width:auto"> 허브에 대고 "다음", "이전"으로 방송 넘기기 (시험 기능, 1~9번 방송을 한 줄로 보냄)</label>
   <h2 style="font-size:20px;margin:16px 0 4px">키 시험</h2>
   <p class="hint">아래 칸을 눌러 키보드로 숫자나 방향키를 눌러 보세요. 폰이 앱에 어떤 키를 보내는지 보여 줍니다.</p>
@@ -163,11 +164,14 @@ async function resolveUrl(st) {
 }
 
 /* ----- 캐스트 ----- */
+function rxId() { try { return (localStorage.getItem('radio_appid_v1') || '').trim(); } catch (e) { return ''; } }
+function useRx() { return !!rxId(); }
+function announceText(x) { const n = presets.indexOf(x); return (n >= 0 ? (n + 1) + '번 ' : '') + x.name + ' 재생합니다'; }
 function initCast() {
   if (castReady) return;
   try {
     cast.framework.CastContext.getInstance().setOptions({
-      receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+      receiverApplicationId: rxId() || chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
       autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
     });
     castReady = true;
@@ -219,6 +223,7 @@ async function play(st, retry) {
       const md = new chrome.cast.media.GenericMediaMetadata();
       md.title = st.name; md.subtitle = st.sub;
       info.metadata = md;
+      if (hubVoiceOn() && useRx()) info.customData = { announce: announceText(st) };
       const req = new chrome.cast.media.LoadRequest(info);
       req.autoplay = true;
       let queued = false;
@@ -234,7 +239,8 @@ async function play(st, retry) {
             const m2 = new chrome.cast.media.GenericMediaMetadata(); m2.title = x.name; m2.subtitle = x.sub; mi.metadata = m2;
             const qi = new chrome.cast.media.QueueItem(mi); qi.autoplay = true;
             if (x === st) start = items.length;
-            if (hubVoiceOn()) {   // 방송 앞에 안내 음성을 붙임: "다음"으로 넘기면 안내 후 방송이 나옴
+            if (hubVoiceOn() && useRx()) mi.customData = { announce: announceText(x) };
+            if (hubVoiceOn() && !useRx()) {   // 방송 앞에 안내 음성을 붙임: "다음"으로 넘기면 안내 후 방송이 나옴
               const n = presets.indexOf(x);
               const text = (n >= 0 ? (n + 1) + '번 ' : '') + x.name + ' 재생합니다';
               const aurl = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + encodeURIComponent(text);
@@ -249,7 +255,7 @@ async function play(st, retry) {
           queued = true;
         } catch (e) { queued = false; }
       }
-      if (!queued && hubVoiceOn()) {   // 시험 기능: 안내 음성 → 방송 순서로 허브에 보냄
+      if (!queued && hubVoiceOn() && !useRx()) {   // 시험 기능: 안내 음성 → 방송 순서로 허브에 보냄
         try {
           const n = presets.indexOf(st);
           const text = (n >= 0 ? (n + 1) + '번 ' : '') + st.name + ' 재생합니다';
@@ -262,7 +268,7 @@ async function play(st, retry) {
         } catch (e) { queued = false; }
       }
       if (!queued) await session.loadMedia(req);
-      else if (hubVoiceOn()) watchHub(session, () => {   // 안내 음성을 허브가 못 틀면 알리고 방송만 보냄
+      else if (hubVoiceOn() && !useRx()) watchHub(session, () => {   // 안내 음성을 허브가 못 틀면 알리고 방송만 보냄
         sayv('허브에서 안내 음성이 재생되지 않아 방송만 보냅니다');
         session.loadMedia(req).catch(() => {});
       });
@@ -460,6 +466,7 @@ function buildPresetUi() {
   }
   $('#hubvoice').checked = hubVoiceOn();
   $('#vq').checked = vqOn();
+  $('#appid').value = rxId();
 }
 function buildFields() {
   buildPresetUi();
@@ -482,12 +489,13 @@ $('#save').addEventListener('click', () => {
     if (ids.length) localStorage.setItem(PKEY, JSON.stringify(ids)); else localStorage.removeItem(PKEY);
     localStorage.setItem(HVKEY, $('#hubvoice').checked ? '1' : '0');
     localStorage.setItem(VQKEY, $('#vq').checked ? '1' : '0');
+    const aid = $('#appid').value.trim(); if (aid) localStorage.setItem('radio_appid_v1', aid); else localStorage.removeItem('radio_appid_v1');
   } catch (e) {}
   fillPresets();
   say('저장했습니다'); $('#panel').classList.remove('open');
 });
 $('#reset').addEventListener('click', () => {
-  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); } catch (e) {}
+  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); localStorage.removeItem('radio_appid_v1'); } catch (e) {}
   fillPresets();
   buildFields(); say('처음 값으로 돌렸습니다');
 });

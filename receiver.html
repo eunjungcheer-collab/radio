@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>라디오 수신기</title>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  cast-media-player { --splash-image: none; }
+</style>
+</head>
+<body>
+<cast-media-player></cast-media-player>
+<script>
+/* 허브에서 돌아가는 수신 페이지.
+   방송이 새로 시작될 때마다 customData.announce 의 문장을 먼저 읽어 주고 방송을 이어서 틀어 줌.
+   대기열에는 방송만 들어 있으므로 "다음", "이전"이 그대로 방송 간 이동이 됨. */
+const ctx = cast.framework.CastReceiverContext.getInstance();
+const pm = ctx.getPlayerManager();
+
+function ttsUrl(t) {
+  return 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + encodeURIComponent(t);
+}
+function announce(text) {
+  return new Promise((resolve) => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; resolve(); } };
+    try {
+      const a = new Audio(ttsUrl(text));
+      a.onended = fin; a.onerror = fin;
+      const p = a.play(); if (p && p.catch) p.catch(fin);
+      setTimeout(fin, 6000);   // 안내가 막혀도 방송은 이어서 나오게
+    } catch (e) { fin(); }
+  });
+}
+
+pm.addEventListener(cast.framework.events.EventType.PLAYER_LOAD_COMPLETE, async () => {
+  try {
+    const mi = pm.getMediaInformation();
+    const text = mi && mi.customData && mi.customData.announce;
+    if (!text) return;
+    pm.pause();
+    await announce(text);
+    pm.play();
+  } catch (e) {}
+});
+
+const C = cast.framework.messages.Command;
+ctx.start({
+  supportedCommands: C.ALL_BASIC_MEDIA | C.QUEUE_NEXT | C.QUEUE_PREV,
+  disableIdleTimeout: true,
+});
+</script>
+</body>
+</html>
