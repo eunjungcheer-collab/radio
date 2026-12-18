@@ -455,7 +455,7 @@ function buildPad() {
   }
   mk('ctl', '✱', '폰 홈으로', () => {
     if (NA && typeof NA.exit === 'function') { speak('폰 홈 화면으로 나갑니다'); setTimeout(() => { try { NA.exit(); } catch (e) {} }, 1200); }
-    else speak('폰 홈 화면으로 나가는 기능은 전용 앱에서만 됩니다');
+    else speak(NA ? '앱이 옛 버전입니다. 새 앱을 다시 설치해 주세요' : '폰 홈 화면으로 나가는 기능은 전용 앱에서만 됩니다');
   }, () => '별표, 폰 홈 화면으로 나가기');
   mk('ctl zero', '0', '멈춤', () => { speak('멈춥니다'); stopAll(); }, () => '영 번, 멈춤');
   mk('ctl', '#', '사용법·지금 방송', () => speak(helpText() + ' ' + (current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다')), () => '샵, 사용법과 지금 방송');
@@ -661,7 +661,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-8';
+const APP_VER = '20261219-9';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
