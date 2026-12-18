@@ -258,7 +258,7 @@ async function play(st, retry) {
   // 사용자가 누른 직후에 기기 선택창을 먼저 연다
   if (!castReady && window.cast && window.cast.framework) initCast();
   const session = await ensureCast();
-  if (!session) sayv(castReady ? '허브가 선택되지 않아 휴대폰으로 재생합니다' : '허브 연결을 쓸 수 없습니다. 크롬에서 열었는지 확인해 주세요');
+  if (!session && castReady) sayv('허브가 선택되지 않아 휴대폰으로 재생합니다');   // 허브 전송을 못 쓰는 기기(아이폰 등)에서는 안내 없이 휴대폰(블루투스 포함)으로 재생
   const url = await resolveUrl(st);
   if (!url) { sayv(st.name + ' 주소를 못 찾았습니다'); mark(null); return; }
 
@@ -661,7 +661,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-9';
+const APP_VER = '20261219-10';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
