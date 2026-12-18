@@ -411,11 +411,12 @@ function fillPresets() {
 }
 const NA = window.Native || null;   // 전용 앱 안에서 열렸을 때만 있음
 window.onNative = (m) => { try { sayv(m); } catch (e) {} };
-function speak(t) {
+function speak(t, onstart) {
   if (NA) { try { NA.speak(t); } catch (e) {} return; }
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 0.95;
+    if (onstart) u.onstart = onstart;
     speechEnd = new Promise((ok) => { u.onend = ok; u.onerror = ok; setTimeout(ok, 5000); });
     speechSynthesis.speak(u);
   } catch (e) {}
@@ -423,7 +424,7 @@ function speak(t) {
 let speechEnd = Promise.resolve();
 function waitSpeech() { return NA ? Promise.resolve() : speechEnd; }   // 안내 음성이 끝날 때까지 (최대 5초)
 /* 아이폰 등: 첫 터치 때 음성을 한 번 열어 두어야 이후 안내가 막히지 않음 */
-document.addEventListener('pointerdown', () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }, { once: true, capture: true });
+['touchend', 'click'].forEach((ev) => document.addEventListener(ev, () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }, { once: true, capture: true }));
 function go(i) {
   pIdx = (i + presets.length) % presets.length;
   const st = presets[pIdx];
@@ -439,11 +440,12 @@ function buildPad() {
   const mk = (cls, big, small, fn, label) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = cls;
     b.innerHTML = '<b>' + big + '</b><small></small>'; b.querySelector('small').textContent = small || '';
-    let tm = null, active = false;
+    let tm = null, active = false, heard = false;
     const cancel = () => { clearTimeout(tm); tm = null; active = false; b.classList.remove('holding'); };
     b.addEventListener('pointerdown', (e) => {
       kbd = true; active = true; b.classList.add('holding');
-      try { speak(label()); } catch (x) {}          // 만지면 번호와 이름을 읽어 줌
+      heard = false;
+      try { speak(label(), () => { heard = true; }); } catch (x) {}          // 만지면 번호와 이름을 읽어 줌
       clearTimeout(tm);
       tm = setTimeout(() => { if (!active) return; cancel(); try { navigator.vibrate && navigator.vibrate(60); } catch (x) {} fn(); }, HOLD_MS);
     });
@@ -451,7 +453,11 @@ function buildPad() {
       if (!active) return; const r = b.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cancel();
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, cancel));
+    b.addEventListener('pointerup', () => {   // 짧게 만지고 뗐는데 닿을 때 음성이 막혔으면(아이폰) 뗄 때 읽어 줌
+      const shortPress = active; cancel();
+      if (shortPress && !heard) { try { speak(label()); } catch (x) {} }
+    });
+    ['pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, cancel));
     b.addEventListener('click', (e) => { if (e.detail === 0) fn(); });   // 키보드·TalkBack 등 터치 아닌 실행
     pad.appendChild(b); return b;
   };
@@ -462,6 +468,7 @@ function buildPad() {
   }
   mk('ctl', '✱', '폰 홈으로', () => {
     if (NA && typeof NA.exit === 'function') { speak('폰 홈 화면으로 나갑니다'); setTimeout(() => { try { NA.exit(); } catch (e) {} }, 1200); }
+    else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) speak('아이폰에서는 앱이 홈 화면으로 나갈 수 없습니다. 홈 버튼을 누르거나 화면 맨 아래에서 위로 쓸어 올리세요. 방송은 계속 나옵니다');
     else speak(NA ? '앱이 옛 버전입니다. 새 앱을 다시 설치해 주세요' : '폰 홈 화면으로 나가는 기능은 전용 앱에서만 됩니다');
   }, () => '별표, 폰 홈 화면으로 나가기');
   mk('ctl zero', '0', '멈춤', () => { speak('멈춥니다'); stopAll(); }, () => '영 번, 멈춤');
@@ -668,7 +675,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-11';
+const APP_VER = '20261219-12';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
