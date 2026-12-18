@@ -1,0 +1,217 @@
+package kr.eunjung.radio
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.view.View
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.mediarouter.media.MediaRouteSelector
+import androidx.mediarouter.media.MediaRouter
+import com.google.android.gms.cast.CastMediaControlIntent
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaMetadata
+import com.google.android.gms.cast.MediaQueueItem
+import com.google.android.gms.cast.MediaStatus
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastSession
+import com.google.android.gms.cast.framework.SessionManagerListener
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+/** 번호판 웹 화면을 그대로 보여 주고, 저장된 이름의 스피커로 선택 창 없이 연결하는 전용 앱 */
+class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+
+    private val startUrl = "https://eunjungcheer-collab.github.io/radio/"
+    private lateinit var web: WebView
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val ui = Handler(Looper.getMainLooper())
+
+    private lateinit var castContext: CastContext
+    private lateinit var router: MediaRouter
+    private lateinit var selector: MediaRouteSelector
+    private val prefs by lazy { getSharedPreferences("radio", MODE_PRIVATE) }
+    private var deviceName: String
+        get() = prefs.getString("device", "거실 스피커") ?: "거실 스피커"
+        set(v) { prefs.edit().putString("device", v).apply() }
+
+    private var pending: Pair<Array<MediaQueueItem>, Int>? = null
+    private var connecting = false
+
+    private val routeCallback = object : MediaRouter.Callback() {
+        override fun onRouteAdded(r: MediaRouter, route: MediaRouter.RouteInfo) { maybeConnect() }
+        override fun onRouteChanged(r: MediaRouter, route: MediaRouter.RouteInfo) { maybeConnect() }
+    }
+
+    private val sessionListener = object : SessionManagerListener<CastSession> {
+        override fun onSessionStarting(s: CastSession) {}
+        override fun onSessionStarted(s: CastSession, id: String) { connecting = false; flush() }
+        override fun onSessionStartFailed(s: CastSession, e: Int) { connecting = false; notify("스피커에 연결하지 못했습니다") }
+        override fun onSessionEnding(s: CastSession) {}
+        override fun onSessionEnded(s: CastSession, e: Int) { connecting = false; if (pending != null) ui.postDelayed({ ensureConnected() }, 500) }
+        override fun onSessionResuming(s: CastSession, id: String) {}
+        override fun onSessionResumed(s: CastSession, was: Boolean) { connecting = false; flush() }
+        override fun onSessionResumeFailed(s: CastSession, e: Int) { connecting = false }
+        override fun onSessionSuspended(s: CastSession, r: Int) {}
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        tts = TextToSpeech(this, this)
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES), 1)
+        }
+
+        castContext = CastContext.getSharedInstance(this)
+        router = MediaRouter.getInstance(this)
+        selector = MediaRouteSelector.Builder()
+            .addControlCategory(CastMediaControlIntent.categoryForCast(CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID))
+            .build()
+
+        web = WebView(this)
+        setContentView(web)
+        web.setBackgroundColor(0xFF000000.toInt())
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.mediaPlaybackRequiresUserGesture = false
+        web.webViewClient = WebViewClient()
+        web.webChromeClient = WebChromeClient()
+        web.addJavascriptInterface(Bridge(), "Native")
+        web.loadUrl(startUrl)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { /* 뒤로 가기로 앱이 닫히지 않게 함 */ }
+        })
+        hideBars()
+    }
+
+    private fun hideBars() {
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }
+
+    override fun onStart() {
+        super.onStart()
+        router.addCallback(selector, routeCallback, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+        castContext.sessionManager.addSessionManagerListener(sessionListener, CastSession::class.java)
+        ui.postDelayed({ maybeConnect() }, 1500)   // 앱을 열면 저장된 스피커에 미리 연결
+    }
+
+    override fun onStop() {
+        router.removeCallback(routeCallback)
+        castContext.sessionManager.removeSessionManagerListener(sessionListener, CastSession::class.java)
+        super.onStop()
+    }
+
+    override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) { tts?.language = Locale.KOREAN; ttsReady = true }
+    }
+
+    // ---------- 허브 연결 ----------
+    private fun findRoute(): MediaRouter.RouteInfo? =
+        router.routes.firstOrNull { !it.isDefault && it.matchesSelector(selector) && it.name == deviceName }
+
+    private fun maybeConnect() {
+        val s = castContext.sessionManager.currentCastSession
+        if (s != null && s.isConnected && s.castDevice?.friendlyName == deviceName) return
+        ensureConnected()
+    }
+
+    private fun ensureConnected() {
+        val sess = castContext.sessionManager.currentCastSession
+        if (sess != null && sess.isConnected) {
+            if (sess.castDevice?.friendlyName == deviceName) { flush(); return }
+            castContext.sessionManager.endCurrentSession(true)   // 다른 스피커에 붙어 있으면 끊고 다시 연결
+            return
+        }
+        if (connecting) return
+        val route = findRoute() ?: return   // 아직 못 찾았으면 라우트가 발견될 때 다시 시도
+        connecting = true
+        router.selectRoute(route)
+        ui.postDelayed({ connecting = false }, 8000)
+    }
+
+    private fun flush() {
+        val p = pending ?: return
+        val client = castContext.sessionManager.currentCastSession?.remoteMediaClient ?: return
+        pending = null
+        @Suppress("DEPRECATION")
+        client.queueLoad(p.first, p.second, MediaStatus.REPEAT_MODE_REPEAT_ALL, null)
+    }
+
+    private fun notify(msg: String) {
+        ui.post { web.evaluateJavascript("window.onNative && window.onNative(" + JSONObject.quote(msg) + ")", null) }
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun speak(text: String) {
+            ui.post { if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "r") }
+        }
+
+        @JavascriptInterface fun loadQueue(json: String, start: Int) {
+            val arr = JSONArray(json)
+            val items = Array(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                val md = MediaMetadata(MediaMetadata.MEDIA_TYPE_GENERIC)
+                md.putString(MediaMetadata.KEY_TITLE, o.optString("title"))
+                md.putString(MediaMetadata.KEY_SUBTITLE, o.optString("sub"))
+                val info = MediaInfo.Builder(o.getString("url"))
+                    .setStreamType(MediaInfo.STREAM_TYPE_LIVE)
+                    .setContentType(o.optString("type", "audio/mpeg"))
+                    .setMetadata(md).build()
+                MediaQueueItem.Builder(info).setAutoplay(true).build()
+            }
+            ui.post {
+                pending = Pair(items, start)
+                ensureConnected()
+                ui.postDelayed({
+                    if (pending != null) notify("스피커를 찾지 못했습니다. 와이파이와 스피커 전원을 확인해 주세요")
+                }, 20000)
+            }
+        }
+
+        @JavascriptInterface fun stop() {
+            ui.post { castContext.sessionManager.currentCastSession?.remoteMediaClient?.stop() }
+        }
+
+        @JavascriptInterface fun disconnect() {
+            ui.post { castContext.sessionManager.endCurrentSession(true) }
+        }
+
+        @JavascriptInterface fun listDevices(): String {
+            val a = JSONArray()
+            router.routes.filter { !it.isDefault && it.matchesSelector(selector) }.map { it.name }.distinct().forEach { a.put(it) }
+            return a.toString()
+        }
+
+        @JavascriptInterface fun getDevice(): String = deviceName
+
+        @JavascriptInterface fun setDevice(name: String) {
+            ui.post { deviceName = name; connecting = false; ensureConnected() }
+        }
+    }
+}

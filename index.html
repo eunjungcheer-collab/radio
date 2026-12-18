@@ -97,6 +97,7 @@
   <p class="hint">빈칸은 건너뜁니다. 저장하면 숫자 키 1~9에 이 순서로 연결됩니다.</p>
   <div id="presetBox"></div>
   <label style="margin-top:12px"><input id="hubvoice" type="checkbox" style="width:auto"> 허브에서도 방송 이름 안내 (시험 기능)</label>
+  <label id="nadevwrap" style="margin-top:12px;display:none">허브 스피커 (전용 앱) — 여기서 고른 스피커로 항상 자동 연결<select id="nadev"></select></label>
   <button id="unhub" type="button" style="margin-top:12px;min-height:56px;font-size:20px">허브 연결 끊기 (다른 스피커로 바꿀 때)</button>
   <label style="margin-top:12px"><input id="padon" type="checkbox" style="width:auto"> 번호판 화면 (큰 숫자 1~9, 시각장애인용. 제목을 2초 길게 누르면 설정이 열림)</label>
   <label style="margin-top:12px">허브 전용 수신기 앱 ID (있으면 "이전"과 안내 음성이 함께 됨)<input id="appid" type="text" placeholder="예: 1A2B3C4D" autocomplete="off"></label>
@@ -237,6 +238,16 @@ async function play(st, retry) {
   say(st.name + ' 연결 중');
   stopLocal();
 
+  if (NA) {   // 전용 앱: 저장된 스피커로 선택 창 없이 바로 보냄 (1~9번을 대기열로 보내 허브 음성 다음/이전도 가능)
+    const list = presets.includes(st) ? presets.slice() : [st].concat(presets);
+    const urls = await Promise.all(list.map((x) => resolveUrl(x).catch(() => '')));
+    const items = []; let start = 0;
+    list.forEach((x, i) => { if (!urls[i]) return; if (x === st) start = items.length; items.push({ url: urls[i], type: ctype(urls[i], x), title: x.name, sub: x.sub || '' }); });
+    if (!items.length || !urls[list.indexOf(st)]) { sayv(st.name + ' 주소를 못 찾았습니다'); mark(null); return; }
+    try { NA.loadQueue(JSON.stringify(items), start); say(st.name + ' 재생합니다'); } catch (e) { sayv('앱에서 허브로 보내지 못했습니다'); }
+    return;
+  }
+
   // 사용자가 누른 직후에 기기 선택창을 먼저 연다
   if (!castReady && window.cast && window.cast.framework) initCast();
   const session = await ensureCast();
@@ -354,6 +365,7 @@ function stopLocal() {
 
 function stopAll() {
   stopLocal();
+  if (NA) { try { NA.stop(); } catch (e) {} current = null; mark(null); sayv('멈췄습니다'); return; }
   const s = castSession();
   if (s) {   // 소리만 멈추고 허브와의 연결은 유지: 다음에 기기 선택 창이 다시 뜨지 않게 함
     try {
@@ -388,7 +400,10 @@ function fillPresets() {
     if (f && presets.length < 9 && !presets.includes(f)) presets.push(f);
   });
 }
+const NA = window.Native || null;   // 전용 앱 안에서 열렸을 때만 있음
+window.onNative = (m) => { try { sayv(m); } catch (e) {} };
 function speak(t) {
+  if (NA) { try { NA.speak(t); } catch (e) {} return; }
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 0.95;
@@ -451,7 +466,7 @@ function refreshPad() {
 (function () {   // 번호판 화면에서는 제목을 2초 길게 눌러야 설정이 열림(실수로 누르는 것 방지)
   let t = null; const h = document.getElementById('title');
   if (!h) return;
-  const st = () => { t = setTimeout(() => { if (padOn()) { buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; } }, 2000); };
+  const st = () => { t = setTimeout(() => { if (padOn()) { fillNaDev(); buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; } }, 2000); };
   const en = () => { clearTimeout(t); };
   h.addEventListener('touchstart', st, { passive: true }); h.addEventListener('touchend', en); h.addEventListener('touchcancel', en);
   h.addEventListener('mousedown', st); h.addEventListener('mouseup', en); h.addEventListener('mouseleave', en);
@@ -569,8 +584,16 @@ function buildFields() {
 }
 $('#origbtn').addEventListener('click', () => { padSess = false; refreshPad(); say('원래 화면입니다. 앱을 다시 열면 번호판으로 돌아옵니다'); window.scrollTo(0, 0); });
 $('#padbtn').addEventListener('click', () => { padSess = true; refreshPad(); window.scrollTo(0, 0); speak('번호판 화면입니다. 숫자를 누르세요'); });
-$('#unhub').addEventListener('click', () => { const s = castSession(); if (s) { try { s.getSessionObj().stop(() => {}, () => {}); } catch (e) {} } stopLocal(); current = null; mark(null); say('허브 연결을 끊었습니다. 다음 방송을 누르면 스피커를 다시 고릅니다'); $('#panel').classList.remove('open'); });
-$('#setbtn').addEventListener('click', () => { buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
+$('#unhub').addEventListener('click', () => { if (NA) { try { NA.disconnect(); } catch (e) {} say('허브 연결을 끊었습니다'); return; } const s = castSession(); if (s) { try { s.getSessionObj().stop(() => {}, () => {}); } catch (e) {} } stopLocal(); current = null; mark(null); say('허브 연결을 끊었습니다. 다음 방송을 누르면 스피커를 다시 고릅니다'); $('#panel').classList.remove('open'); });
+function fillNaDev() {
+  if (!NA) return; $('#nadevwrap').style.display = 'block';
+  let names = []; try { names = JSON.parse(NA.listDevices() || '[]'); } catch (e) {}
+  const cur = NA.getDevice(); const sel = $('#nadev'); sel.innerHTML = '';
+  if (cur && !names.includes(cur)) names.unshift(cur);
+  names.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+  if (cur) sel.value = cur;
+}
+$('#setbtn').addEventListener('click', () => { fillNaDev(); buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
 $('#closep').addEventListener('click', () => $('#panel').classList.remove('open'));
 $('#save').addEventListener('click', () => {
   overrides = {};
@@ -585,6 +608,7 @@ $('#save').addEventListener('click', () => {
     const aid = $('#appid').value.trim(); if (aid) localStorage.setItem('radio_appid_v1', aid); else localStorage.removeItem('radio_appid_v1');
   } catch (e) {}
   fillPresets(); refreshPad();
+  if (NA && $('#nadev').value) { try { NA.setDevice($('#nadev').value); } catch (e) {} }
   say('저장했습니다'); $('#panel').classList.remove('open');
 });
 $('#reset').addEventListener('click', () => {
@@ -594,7 +618,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-5';
+const APP_VER = '20261219-6';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
