@@ -80,15 +80,13 @@
    api  : 접속할 때마다 최신 주소를 알려 주는 조회 주소 (먼저 시도)
    url  : 직접 주소 (조회 실패 시 사용). 주소가 바뀌면 설정 화면에서 고칠 수 있음 */
 const DEFAULT_STATIONS = [
-  { id: 'cool',    name: 'KBS 쿨FM',   sub: '가요·음악',
-    url: 'https://2fm.gscdn.kbs.co.kr/2fm_192_1.m3u8' },
-  { id: 'classic', name: 'KBS 클래식FM', sub: '클래식',
-    url: 'https://1fm.gscdn.kbs.co.kr/1fm_192_1.m3u8' },
-  { id: 'fm4u',    name: 'MBC FM4U',   sub: '음악',
-    api: 'https://sminiplay.imbc.com/aacplay.ashx?channel=fm4u&protocol=M3U8&agent=webapp', url: '' },
-  { id: 'power',   name: 'SBS 파워FM', sub: '가요·토크',
+  { id: 'cool',    name: 'KBS 쿨FM',   sub: '가요·음악', match: /kbs\s*(cool|쿨)\s*fm/i, url: '' },
+  { id: 'classic', name: 'KBS 클래식FM', sub: '클래식',   match: /kbs\s*(classic|클래식)\s*fm/i, url: '' },
+  { id: 'fm4u',    name: 'MBC FM4U',   sub: '음악',     match: /mbc\s*fm4u/i, url: '' },
+  { id: 'power',   name: 'SBS 파워FM', sub: '가요·토크', match: /sbs\s*(power|파워)\s*fm/i,
     api: 'https://apis.sbs.co.kr/play-api/1.0/onair/channel/S07?v_type=2&platform=pcweb&protocol=hls&ssl=Y&jwt-token=&rnd=1', url: '' },
 ];
+let listResolve; const listReady = new Promise((r) => { listResolve = r; });
 
 const KEY = 'radio_urls_v1';
 let overrides = {};
@@ -121,6 +119,11 @@ function mark(id) {
 async function resolveUrl(st) {
   const manual = (overrides[st.id] || '').trim();
   if (manual) return manual;
+  if (st.match) {   // 전체 방송 목록에서 같은 방송을 찾아 그 주소를 씀
+    await Promise.race([listReady, new Promise((r) => setTimeout(r, 4000))]);
+    const f = allList.find((s) => st.match.test(s.name));
+    if (f) return f.url;
+  }
   if (st.api) {
     try {
       const r = await fetch(st.api, { cache: 'no-store' });
@@ -305,7 +308,8 @@ function cleanList(raw) {
 function renderAll() {
   const q = $('#q').value.trim().replace(/\s+/g, '').toLowerCase();
   const box = $('#all'); box.innerHTML = '';
-  const shown = allList.filter((s) => !q || s.name.replace(/\s+/g, '').toLowerCase().includes(q));
+  const shown = allList.filter((s) => !DEFAULT_STATIONS.some((d) => d.match.test(s.name)) &&
+    (!q || s.name.replace(/\s+/g, '').toLowerCase().includes(q)));
   shown.slice(0, 300).forEach((st) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'item'; b.dataset.id = st.id;
@@ -323,10 +327,11 @@ function renderAll() {
   let raw = await fetchAll();
   if (raw) { try { localStorage.setItem(ALL_KEY, JSON.stringify(raw)); } catch (e) {} }
   else { try { raw = JSON.parse(localStorage.getItem(ALL_KEY) || 'null'); } catch (e) {} }
-  if (!raw) { $('#allmsg').textContent = '전체 방송을 불러오지 못했습니다. 인터넷을 확인하고 다시 열어 주세요'; return; }
+  if (!raw) { $('#allmsg').textContent = '전체 방송을 불러오지 못했습니다. 인터넷을 확인하고 다시 열어 주세요'; listResolve(); return; }
   allList = cleanList(raw);
   fillPresets();
   renderAll();
+  listResolve();
 })();
 $('#q').addEventListener('input', renderAll);
 
