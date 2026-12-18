@@ -119,7 +119,7 @@ function mark(id) {
 async function resolveUrl(st) {
   const manual = (overrides[st.id] || '').trim();
   if (manual) return manual;
-  if (st.match) {   // 전체 방송 목록에서 같은 방송을 찾아 그 주소를 씀
+  if (st.match && !st.api) {   // 전체 방송 목록에서 같은 방송을 찾아 그 주소를 씀 (조회 주소가 있으면 그쪽 먼저)
     await Promise.race([listReady, new Promise((r) => setTimeout(r, 4000))]);
     const f = allList.find((s) => st.match.test(s.name));
     if (f) return f.url;
@@ -132,6 +132,11 @@ async function resolveUrl(st) {
       if (!u) { const m = txt.match(/https?:\\?\/\\?\/[^"'\s]+\.m3u8[^"'\s]*/); if (m) u = m[0].replace(/\\\//g, '/'); }
       if (u) return u;
     } catch (e) {}
+  }
+  if (st.match && st.api) {   // 조회가 실패하면 전체 목록 주소로 대체
+    await Promise.race([listReady, new Promise((r) => setTimeout(r, 4000))]);
+    const f = allList.find((s) => st.match.test(s.name));
+    if (f) return f.url;
   }
   return st.url || '';
 }
