@@ -593,6 +593,16 @@ $('#reset').addEventListener('click', () => {
   buildFields(); say('처음 값으로 돌렸습니다');
 });
 try { refreshPad(); } catch (e) {}
+/* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
+const APP_VER = '20261219-5';
+fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
+  t = (t || '').trim();
+  if (t && t !== APP_VER) {
+    const k = 'radio_reload_' + t;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) { return; }
+    location.replace(location.pathname + '?v=' + encodeURIComponent(t));
+  }
+}).catch(() => {});
 /* 화면이 저절로 꺼지지 않게 함(지원하는 브라우저에서) */
 let wl = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
