@@ -483,7 +483,7 @@ function refreshPad() {
     if (st) b.dataset.id = st.id; else delete b.dataset.id;
     b.classList.toggle('empty', !st);
     b.querySelector('small').textContent = st ? st.name : '비어 있음';
-    b.setAttribute('aria-label', (+b.dataset.n) + '번 ' + (st ? st.name : '비어 있음'));
+    if (touchSayOn()) b.setAttribute('aria-label', (+b.dataset.n) + '번 ' + (st ? st.name : '비어 있음')); else b.removeAttribute('aria-label');   // 읽기를 끄면 폰 화면읽기가 이름을 읽지 않게 함
   });
   if (current) mark(current.id);
 }
@@ -685,7 +685,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-15';
+const APP_VER = '20261219-16';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
