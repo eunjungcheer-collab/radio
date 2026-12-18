@@ -40,6 +40,21 @@
   button.item.on small { color: #222; }
   button.item:focus-visible { outline: 6px solid #4da3ff; outline-offset: 3px; }
   #allmsg { font-size: 20px; color: #ccc; }
+  #pad { display: none; }
+  body.pad { overflow: hidden; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  body.pad #list, body.pad #allwrap, body.pad footer { display: none; }
+  body.pad #pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; flex: 1; padding: 6px 10px 10px; min-height: 0; }
+  body.pad header { padding: 6px 10px 2px; }
+  body.pad h1 { font-size: 20px; } body.pad #status { font-size: 20px; min-height: 28px; margin-top: 2px; }
+  #pad button { border: 4px solid #fff; border-radius: 22px; background: #111; color: #fff; font-weight: 900; cursor: pointer; padding: 0; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+  #pad button b { font-size: 15vmin; font-weight: 900; }
+  #pad button small { font-size: 3.6vmin; font-weight: 700; color: #ccc; margin-top: 4px; padding: 0 4px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #pad button.on { background: #ffd400; color: #000; border-color: #ffd400; } #pad button.on small { color: #222; }
+  #pad button.empty { border-color: #444; color: #666; }
+  #pad button.ctl { border-color: #888; } #pad button.ctl b { font-size: 11vmin; }
+  #pad button.zero { border-color: #ff5a5a; background: #300; }
+  #pad button:active { filter: brightness(1.5); }
   #setbtn { background: none; border: 0; color: #888; font-size: 16px; padding: 10px; }
   #panel { display: none; padding: 12px; background: #111; border-top: 2px solid #444; }
   #panel.open { display: block; position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: #111; padding: 16px 16px 40px; }
@@ -57,6 +72,7 @@
 </header>
 
 <main id="list" aria-label="자주 듣는 방송"></main>
+<section id="pad" aria-label="번호판"></section>
 
 <section id="allwrap" aria-label="전체 방송">
   <h2>전체 방송</h2>
@@ -76,6 +92,7 @@
   <p class="hint">빈칸은 건너뜁니다. 저장하면 숫자 키 1~9에 이 순서로 연결됩니다.</p>
   <div id="presetBox"></div>
   <label style="margin-top:12px"><input id="hubvoice" type="checkbox" style="width:auto"> 허브에서도 방송 이름 안내 (시험 기능)</label>
+  <label style="margin-top:12px"><input id="padon" type="checkbox" style="width:auto"> 번호판 화면 (큰 숫자 1~9, 시각장애인용. 제목을 2초 길게 누르면 설정이 열림)</label>
   <label style="margin-top:12px">허브 전용 수신기 앱 ID (있으면 "이전"과 안내 음성이 함께 됨)<input id="appid" type="text" placeholder="예: 1A2B3C4D" autocomplete="off"></label>
   <label style="margin-top:12px"><input id="vq" type="checkbox" style="width:auto"> 허브에 대고 "다음", "이전"으로 방송 넘기기 (시험 기능, 1~9번 방송을 한 줄로 보냄)</label>
   <h2 style="font-size:20px;margin:16px 0 4px">키 시험</h2>
@@ -372,6 +389,38 @@ function go(i) {
   const st = presets[pIdx];
   play(st);
 }
+const PADKEY = 'radio_pad_v1';
+function padOn() { try { return localStorage.getItem(PADKEY) === '1' || /[?&]pad=1/.test(location.search); } catch (e) { return false; } }
+function buildPad() {
+  const pad = $('#pad'); if (pad.dataset.built) return; pad.dataset.built = '1';
+  const mk = (cls, big, small, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls;
+    b.innerHTML = '<b>' + big + '</b><small></small>'; b.querySelector('small').textContent = small || ''; b.addEventListener('click', fn); pad.appendChild(b); return b; };
+  for (let n = 1; n <= 9; n++) { const b = mk('num', n, '', () => { kbd = true; if (presets[n - 1]) go(n - 1); else speak(n + '번은 비어 있습니다'); }); b.dataset.n = n; }
+  mk('ctl', '✱', '사용법 듣기', () => speak(helpText()));
+  mk('ctl zero', '0', '멈춤', () => { speak('멈춥니다'); stopAll(); });
+  mk('ctl', '#', '지금 방송', () => speak(current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다'));
+}
+function refreshPad() {
+  document.body.classList.toggle('pad', padOn());
+  if (!padOn()) return;
+  buildPad();
+  document.querySelectorAll('#pad button.num').forEach((b) => {
+    const st = presets[+b.dataset.n - 1];
+    if (st) b.dataset.id = st.id; else delete b.dataset.id;
+    b.classList.toggle('empty', !st);
+    b.querySelector('small').textContent = st ? st.name : '비어 있음';
+    b.setAttribute('aria-label', (+b.dataset.n) + '번 ' + (st ? st.name : '비어 있음'));
+  });
+  if (current) mark(current.id);
+}
+(function () {   // 번호판 화면에서는 제목을 2초 길게 눌러야 설정이 열림(실수로 누르는 것 방지)
+  let t = null; const h = document.getElementById('title');
+  if (!h) return;
+  const st = () => { t = setTimeout(() => { if (padOn()) { buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; } }, 2000); };
+  const en = () => { clearTimeout(t); };
+  h.addEventListener('touchstart', st, { passive: true }); h.addEventListener('touchend', en); h.addEventListener('touchcancel', en);
+  h.addEventListener('mousedown', st); h.addEventListener('mouseup', en); h.addEventListener('mouseleave', en);
+})();
 function helpText() {
   return presets.map((s, i) => (i + 1) + '번 ' + s.name).join(', ') +
     '. 위 아래 버튼으로 방송을 바꾸고, 영 번은 멈춤입니다.';
@@ -451,7 +500,7 @@ function renderAll() {
   else { try { raw = JSON.parse(localStorage.getItem(ALL_KEY) || 'null'); } catch (e) {} }
   if (!raw) { $('#allmsg').textContent = '전체 방송을 불러오지 못했습니다. 인터넷을 확인하고 다시 열어 주세요'; listResolve(); return; }
   allList = cleanList(raw);
-  fillPresets();
+  fillPresets(); refreshPad();
   renderAll();
   listResolve();
 })();
@@ -471,7 +520,7 @@ function buildPresetUi() {
   }
   $('#hubvoice').checked = hubVoiceOn();
   $('#vq').checked = vqOn();
-  $('#appid').value = rxId();
+  $('#appid').value = rxId(); $('#padon').checked = padOn();
 }
 function buildFields() {
   buildPresetUi();
@@ -494,16 +543,18 @@ $('#save').addEventListener('click', () => {
     if (ids.length) localStorage.setItem(PKEY, JSON.stringify(ids)); else localStorage.removeItem(PKEY);
     localStorage.setItem(HVKEY, $('#hubvoice').checked ? '1' : '0');
     localStorage.setItem(VQKEY, $('#vq').checked ? '1' : '0');
+    localStorage.setItem(PADKEY, $('#padon').checked ? '1' : '0');
     const aid = $('#appid').value.trim(); if (aid) localStorage.setItem('radio_appid_v1', aid); else localStorage.removeItem('radio_appid_v1');
   } catch (e) {}
-  fillPresets();
+  fillPresets(); refreshPad();
   say('저장했습니다'); $('#panel').classList.remove('open');
 });
 $('#reset').addEventListener('click', () => {
-  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); localStorage.removeItem('radio_appid_v1'); } catch (e) {}
-  fillPresets();
+  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); localStorage.removeItem('radio_appid_v1'); localStorage.removeItem(PADKEY); } catch (e) {}
+  fillPresets(); refreshPad();
   buildFields(); say('처음 값으로 돌렸습니다');
 });
+try { refreshPad(); } catch (e) {}
 </script>
 </body>
 </html>
