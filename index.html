@@ -466,13 +466,9 @@ function buildPad() {
       () => n + '번 ' + (presets[n - 1] ? presets[n - 1].name : '비어 있음'));
     b.dataset.n = n;
   }
-  mk('ctl', '✱', '폰 홈으로', () => {
-    if (NA && typeof NA.exit === 'function') { speak('폰 홈 화면으로 나갑니다'); setTimeout(() => { try { NA.exit(); } catch (e) {} }, 1200); }
-    else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) speak('아이폰에서는 앱이 홈 화면으로 나갈 수 없습니다. 홈 버튼을 누르거나 화면 맨 아래에서 위로 쓸어 올리세요. 방송은 계속 나옵니다');
-    else speak(NA ? '앱이 옛 버전입니다. 새 앱을 다시 설치해 주세요' : '폰 홈 화면으로 나가는 기능은 전용 앱에서만 됩니다');
-  }, () => '별표, 폰 홈 화면으로 나가기');
+  mk('ctl', '✱', '폰 홈으로', goPhoneHome, () => '별표, 폰 홈 화면으로 나가기');
   mk('ctl zero', '0', '멈춤', () => { speak('멈춥니다'); stopAll(); }, () => '영 번, 멈춤');
-  mk('ctl', '#', '사용법·지금 방송', () => speak(helpText() + ' ' + (current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다')), () => '샵, 사용법과 지금 방송');
+  mk('ctl', '#', '사용법·지금 방송', speakInfo, () => '샵, 사용법과 지금 방송');
 }
 function refreshPad() {
   document.body.classList.toggle('pad', padOn());
@@ -495,6 +491,14 @@ function refreshPad() {
   h.addEventListener('touchstart', st, { passive: true }); h.addEventListener('touchend', en); h.addEventListener('touchcancel', en);
   h.addEventListener('mousedown', st); h.addEventListener('mouseup', en); h.addEventListener('mouseleave', en);
 })();
+function goPhoneHome() {
+  if (NA && typeof NA.exit === 'function') { speak('폰 홈 화면으로 나갑니다'); setTimeout(() => { try { NA.exit(); } catch (e) {} }, 1200); }
+  else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) speak('아이폰에서는 앱이 홈 화면으로 나갈 수 없습니다. 홈 버튼을 누르거나 화면 맨 아래에서 위로 쓸어 올리세요. 방송은 계속 나옵니다');
+  else speak(NA ? '앱이 옛 버전입니다. 새 앱을 다시 설치해 주세요' : '폰 홈 화면으로 나가는 기능은 전용 앱에서만 됩니다');
+}
+function speakInfo() {
+  speak(helpText() + ' ' + (current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다'));
+}
 function helpText() {
   return presets.map((s, i) => (i + 1) + '번 ' + s.name).join(', ') +
     '. 영 번은 멈춤, 별표는 폰 홈 화면으로 나가기입니다. 모든 버튼은 꾹 눌러야 선택됩니다.';
@@ -511,7 +515,8 @@ document.addEventListener('keydown', (e) => {
   else if ((k === 'Enter' || k === ' ') && !onBtn) go(pIdx < 0 ? 0 : pIdx);
   else if (k === 'MediaPlayPause') go(pIdx < 0 ? 0 : pIdx);
   else if (k === '0' || k === 'Escape' || k === 'MediaStop') { speak('멈춥니다'); stopAll(); }
-  else if (k === '*' || k === '#') speak(helpText());
+  else if (k === '*') goPhoneHome();
+  else if (k === '#') speakInfo();
   else if (!current && !onBtn && !['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock'].includes(k)) {   // 앱을 연 뒤 아무 버튼이나 누르면 마지막 방송
     let last = null; try { last = localStorage.getItem('radio_last_v1'); } catch (e2) {}
     const li = presets.findIndex((x) => x.id === last);
@@ -675,7 +680,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-12';
+const APP_VER = '20261219-13';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
