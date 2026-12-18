@@ -44,8 +44,8 @@
   body.pad { overflow: hidden; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   body.pad #list, body.pad #allwrap, body.pad footer { display: none; }
   body.pad #pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; flex: 1; padding: 6px 10px 10px; min-height: 0; }
-  body.pad header { padding: 6px 10px 2px; }
-  body.pad h1 { font-size: 20px; } body.pad #status { font-size: 20px; min-height: 28px; margin-top: 2px; }
+  body.pad header { padding: 6px 10px 2px; height: 64px; flex: none; overflow: hidden; }   /* 높이 고정: 안내 문구가 길어져도 번호판 위치가 안 밀림 */
+  body.pad h1 { font-size: 20px; line-height: 26px; } body.pad #status { font-size: 20px; line-height: 28px; height: 28px; min-height: 28px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #pad button { border: 4px solid #fff; border-radius: 22px; background: #111; color: #fff; font-weight: 900; cursor: pointer; padding: 0; min-height: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
   #pad button b { font-size: 15vmin; font-weight: 900; }
