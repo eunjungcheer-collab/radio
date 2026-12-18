@@ -184,6 +184,7 @@ async function ensureCast() {
 /* ----- 재생 ----- */
 async function play(st) {
   current = st; mark(st.id);
+  try { localStorage.setItem('radio_last_v1', st.id); } catch (e) {}
   if (!(castSession() && hubVoiceOn())) { const n = presets.indexOf(st); speak((n >= 0 ? (n + 1) + '번 ' : '') + st.name + ' 재생합니다'); }
   say(st.name + ' 연결 중');
   stopLocal();
@@ -342,6 +343,11 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'MediaPlayPause') go(pIdx < 0 ? 0 : pIdx);
   else if (k === '0' || k === 'Escape' || k === 'MediaStop') { speak('멈춥니다'); stopAll(); }
   else if (k === '*' || k === '#') speak(helpText());
+  else if (!current && !onBtn && !['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock'].includes(k)) {   // 앱을 연 뒤 아무 버튼이나 누르면 마지막 방송
+    let last = null; try { last = localStorage.getItem('radio_last_v1'); } catch (e2) {}
+    const li = presets.findIndex((x) => x.id === last);
+    go(li >= 0 ? li : 0);
+  }
   else ok = false;
   if (ok) e.preventDefault();
 });
