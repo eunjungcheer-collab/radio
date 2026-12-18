@@ -41,6 +41,8 @@
   button.item:focus-visible { outline: 6px solid #4da3ff; outline-offset: 3px; }
   #allmsg { font-size: 20px; color: #ccc; }
   #pad { display: none; }
+  #origbtn { display: none; position: absolute; top: 4px; right: 8px; height: 38px; padding: 0 12px; border: 2px solid #888; border-radius: 12px; background: #1a1a1a; color: #ddd; font-size: 16px; font-weight: 700; z-index: 5; }
+  body.pad #origbtn { display: block; } body.pad header { position: relative; }
   body.pad { overflow: hidden; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   body.pad #list, body.pad #allwrap, body.pad footer { display: none; }
   body.pad #pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; flex: 1; padding: 6px 10px 10px; min-height: 0; }
@@ -68,6 +70,7 @@
 <body>
 <header>
   <h1 id="title">라디오</h1>
+  <button id="origbtn" type="button" aria-label="원래 화면으로 바꾸기">원래 화면</button>
   <p id="status" role="status" aria-live="off">방송을 누르세요</p>
 </header>
 
@@ -83,7 +86,7 @@
 
 <footer>
   <button id="stop" type="button" aria-label="멈춤. 소리를 끕니다" style="width:calc(100% - 24px)">■ 멈춤</button>
-  <button id="padbtn" type="button" style="width:calc(100% - 24px);min-height:64px;margin:8px 12px 0;border:3px solid #ffd400;border-radius:18px;background:#222;color:#ffd400;font-size:26px;font-weight:800">번호판 화면으로 바꾸기</button>
+  <button id="padbtn" type="button" style="width:calc(100% - 24px);min-height:64px;margin:8px 12px 0;border:3px solid #ffd400;border-radius:18px;background:#222;color:#ffd400;font-size:26px;font-weight:800">번호판 화면으로 돌아가기</button>
   <button id="setbtn" type="button" aria-label="설정, 방송 주소 수정">설정</button>
 </footer>
 
@@ -397,7 +400,8 @@ function go(i) {
   play(st);
 }
 const PADKEY = 'radio_pad_v2';   // 기본값은 번호판 켜짐. 설정에서 끈 경우에만 일반 화면
-function padOn() { try { if (/[?&]pad=0/.test(location.search)) return false; return localStorage.getItem(PADKEY) !== '0'; } catch (e) { return true; } }
+let padSess = null;   // 이번 실행에서만 화면을 바꿀 때 사용(저장 안 함 → 앱을 다시 열면 번호판)
+function padOn() { try { if (padSess !== null) return padSess; if (/[?&]pad=0/.test(location.search)) return false; return localStorage.getItem(PADKEY) !== '0'; } catch (e) { return true; } }
 function buildPad() {
   const pad = $('#pad'); if (pad.dataset.built) return; pad.dataset.built = '1';
   const mk = (cls, big, small, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls;
@@ -539,7 +543,8 @@ function buildFields() {
     l.appendChild(i); f.appendChild(l);
   });
 }
-$('#padbtn').addEventListener('click', () => { try { localStorage.setItem(PADKEY, '1'); } catch (e) {} refreshPad(); speak('번호판 화면입니다. 숫자를 누르세요'); });
+$('#origbtn').addEventListener('click', () => { padSess = false; refreshPad(); say('원래 화면입니다. 앱을 다시 열면 번호판으로 돌아옵니다'); window.scrollTo(0, 0); });
+$('#padbtn').addEventListener('click', () => { padSess = true; refreshPad(); window.scrollTo(0, 0); speak('번호판 화면입니다. 숫자를 누르세요'); });
 $('#unhub').addEventListener('click', () => { const s = castSession(); if (s) { try { s.getSessionObj().stop(() => {}, () => {}); } catch (e) {} } stopLocal(); current = null; mark(null); say('허브 연결을 끊었습니다. 다음 방송을 누르면 스피커를 다시 고릅니다'); $('#panel').classList.remove('open'); });
 $('#setbtn').addEventListener('click', () => { buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
 $('#closep').addEventListener('click', () => $('#panel').classList.remove('open'));
