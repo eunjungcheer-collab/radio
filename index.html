@@ -45,10 +45,10 @@
   body.pad #origbtn { display: block; } body.pad header { position: relative; }
   body.pad { overflow: hidden; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   body.pad #list, body.pad #allwrap, body.pad footer { display: none; }
-  body.pad #pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; flex: 1; padding: 6px 10px 10px; min-height: 0; }
+  body.pad #pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 100vw; gap: 10px; flex: 1; padding: 6px 10px 10px; min-height: 0; }
   body.pad header { padding: 6px 10px 2px; height: 64px; flex: none; overflow: hidden; }   /* 높이 고정: 안내 문구가 길어져도 번호판 위치가 안 밀림 */
   body.pad h1 { font-size: 20px; line-height: 26px; } body.pad #status { font-size: 20px; line-height: 28px; height: 28px; min-height: 28px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pad button { border: 4px solid #fff; border-radius: 22px; background: #111; color: #fff; font-weight: 900; cursor: pointer; padding: 0; min-height: 0;
+  #pad button { min-width: 0; overflow: hidden; -webkit-touch-callout: none; touch-action: manipulation; border: 4px solid #fff; border-radius: 22px; background: #111; color: #fff; font-weight: 900; cursor: pointer; padding: 0; min-height: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
   #pad button b { font-size: 15vmin; font-weight: 900; }
   #pad button small { font-size: 3.6vmin; font-weight: 700; color: #ccc; margin-top: 4px; padding: 0 4px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -56,7 +56,8 @@
   #pad button.empty { border-color: #444; color: #666; }
   #pad button.ctl { border-color: #888; } #pad button.ctl b { font-size: 11vmin; }
   #pad button.zero { border-color: #ff5a5a; background: #300; }
-  #pad button:active { filter: brightness(1.5); }
+  #pad button.holding { border-color: #ffd400; transform: scale(.96); background: #333; transition: transform .8s linear, background .8s linear; }
+  #pad button.holding.num { background: #5a4a00; }
   #setbtn { background: none; border: 0; color: #888; font-size: 16px; padding: 10px; }
   #panel { display: none; padding: 12px; background: #111; border-top: 2px solid #444; }
   #panel.open { display: block; position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: #111; padding: 16px 16px 40px; }
@@ -402,14 +403,37 @@ function go(i) {
 const PADKEY = 'radio_pad_v2';   // 기본값은 번호판 켜짐. 설정에서 끈 경우에만 일반 화면
 let padSess = null;   // 이번 실행에서만 화면을 바꿀 때 사용(저장 안 함 → 앱을 다시 열면 번호판)
 function padOn() { try { if (padSess !== null) return padSess; if (/[?&]pad=0/.test(location.search)) return false; return localStorage.getItem(PADKEY) !== '0'; } catch (e) { return true; } }
+const HOLD_MS = 800;   // 이 시간 이상 꾹 누르고 있어야 선택됨 (스치거나 더듬기만 하면 선택 안 됨)
 function buildPad() {
   const pad = $('#pad'); if (pad.dataset.built) return; pad.dataset.built = '1';
-  const mk = (cls, big, small, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls;
-    b.innerHTML = '<b>' + big + '</b><small></small>'; b.querySelector('small').textContent = small || ''; b.addEventListener('click', fn); pad.appendChild(b); return b; };
-  for (let n = 1; n <= 9; n++) { const b = mk('num', n, '', () => { kbd = true; if (presets[n - 1]) go(n - 1); else speak(n + '번은 비어 있습니다'); }); b.dataset.n = n; }
-  mk('ctl', '✱', '사용법 듣기', () => speak(helpText()));
-  mk('ctl zero', '0', '멈춤', () => { speak('멈춥니다'); stopAll(); });
-  mk('ctl', '#', '지금 방송', () => speak(current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다'));
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  const mk = (cls, big, small, fn, label) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = cls;
+    b.innerHTML = '<b>' + big + '</b><small></small>'; b.querySelector('small').textContent = small || '';
+    let tm = null, active = false;
+    const cancel = () => { clearTimeout(tm); tm = null; active = false; b.classList.remove('holding'); };
+    b.addEventListener('pointerdown', (e) => {
+      kbd = true; active = true; b.classList.add('holding');
+      try { speak(label()); } catch (x) {}          // 만지면 번호와 이름을 읽어 줌
+      clearTimeout(tm);
+      tm = setTimeout(() => { if (!active) return; cancel(); try { navigator.vibrate && navigator.vibrate(60); } catch (x) {} fn(); }, HOLD_MS);
+    });
+    b.addEventListener('pointermove', (e) => {       // 손가락이 버튼 밖으로 나가면 취소
+      if (!active) return; const r = b.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cancel();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, cancel));
+    b.addEventListener('click', (e) => { if (e.detail === 0) fn(); });   // 키보드·TalkBack 등 터치 아닌 실행
+    pad.appendChild(b); return b;
+  };
+  for (let n = 1; n <= 9; n++) {
+    const b = mk('num', n, '', () => { if (presets[n - 1]) go(n - 1); else speak(n + '번은 비어 있습니다'); },
+      () => n + '번 ' + (presets[n - 1] ? presets[n - 1].name : '비어 있음'));
+    b.dataset.n = n;
+  }
+  mk('ctl', '✱', '사용법 듣기', () => speak(helpText()), () => '별표, 사용법 듣기');
+  mk('ctl zero', '0', '멈춤', () => { speak('멈춥니다'); stopAll(); }, () => '영 번, 멈춤');
+  mk('ctl', '#', '지금 방송', () => speak(current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다'), () => '샵, 지금 방송');
 }
 function refreshPad() {
   document.body.classList.toggle('pad', padOn());
