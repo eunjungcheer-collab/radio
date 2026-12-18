@@ -100,6 +100,7 @@
   <label id="nadevwrap" style="margin-top:12px;display:none">허브 스피커 (전용 앱) — 여기서 고른 스피커로 항상 자동 연결<select id="nadev"></select></label>
   <button id="exitapp" type="button" style="display:none;margin-top:12px;min-height:56px;font-size:20px">폰 홈 화면으로 나가기 (앱은 계속 켜져 있음)</button>
   <button id="unhub" type="button" style="margin-top:12px;min-height:56px;font-size:20px">허브 연결 끊기 (다른 스피커로 바꿀 때)</button>
+  <label style="margin-top:12px"><input id="muteall" type="checkbox" style="width:auto"> 모든 안내 음성 끄기 (방송 이름·화면 안내 등 앱의 말소리가 전부 꺼짐. 방송 소리는 그대로)</label>
   <label style="margin-top:12px"><input id="touchsay" type="checkbox" style="width:auto"> 번호판을 만질 때 방송 이름 읽어 주기 (폰 자체에 안내 음성이 있으면 끄세요)</label>
   <label style="margin-top:12px"><input id="padon" type="checkbox" style="width:auto"> 번호판 화면 (큰 숫자 1~9, 시각장애인용. 제목을 2초 길게 누르면 설정이 열림)</label>
   <label style="margin-top:12px">허브 전용 수신기 앱 ID (있으면 "이전"과 안내 음성이 함께 됨)<input id="appid" type="text" placeholder="예: 1A2B3C4D" autocomplete="off"></label>
@@ -412,7 +413,10 @@ function fillPresets() {
 }
 const NA = window.Native || null;   // 전용 앱 안에서 열렸을 때만 있음
 window.onNative = (m) => { try { sayv(m); } catch (e) {} };
+const MUTEKEY = 'radio_mute_v1';   // 모든 안내 음성 끄기
+function muteOn() { try { return localStorage.getItem(MUTEKEY) === '1'; } catch (e) { return false; } }
 function speak(t, onstart) {
+  if (muteOn()) { speechEnd = Promise.resolve(); return; }
   if (NA) { try { NA.speak(t); } catch (e) {} return; }
   try {
     speechSynthesis.cancel();
@@ -634,7 +638,7 @@ function buildPresetUi() {
   }
   $('#hubvoice').checked = hubVoiceOn();
   $('#vq').checked = vqOn();
-  $('#appid').value = rxId(); $('#padon').checked = padStored(); $('#touchsay').checked = touchSayOn();
+  $('#appid').value = rxId(); $('#padon').checked = padStored(); $('#touchsay').checked = touchSayOn(); $('#muteall').checked = muteOn();
 }
 function buildFields() {
   buildPresetUi();
@@ -672,6 +676,7 @@ $('#save').addEventListener('click', () => {
     localStorage.setItem(VQKEY, $('#vq').checked ? '1' : '0');
     localStorage.setItem(PADKEY, $('#padon').checked ? '1' : '0');
     localStorage.setItem(TSKEY, $('#touchsay').checked ? '1' : '0');
+    localStorage.setItem(MUTEKEY, $('#muteall').checked ? '1' : '0');
     const aid = $('#appid').value.trim(); if (aid) localStorage.setItem('radio_appid_v1', aid); else localStorage.removeItem('radio_appid_v1');
   } catch (e) {}
   fillPresets(); refreshPad();
@@ -679,13 +684,13 @@ $('#save').addEventListener('click', () => {
   say('저장했습니다'); $('#panel').classList.remove('open');
 });
 $('#reset').addEventListener('click', () => {
-  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); localStorage.removeItem('radio_appid_v1'); localStorage.removeItem(PADKEY); localStorage.removeItem(TSKEY); } catch (e) {}
+  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); localStorage.removeItem('radio_appid_v1'); localStorage.removeItem(PADKEY); localStorage.removeItem(TSKEY); localStorage.removeItem(MUTEKEY); } catch (e) {}
   fillPresets(); refreshPad();
   buildFields(); say('처음 값으로 돌렸습니다');
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-16';
+const APP_VER = '20261219-17';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
