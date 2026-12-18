@@ -65,6 +65,11 @@
 </footer>
 
 <section id="panel" aria-label="방송 주소 설정">
+  <h2 style="font-size:20px;margin:8px 0">번호 방송 지정 (1~9번)</h2>
+  <p class="hint">빈칸은 건너뜁니다. 저장하면 숫자 키 1~9에 이 순서로 연결됩니다.</p>
+  <div id="presetBox"></div>
+  <label style="margin-top:12px"><input id="hubvoice" type="checkbox" style="width:auto"> 허브에서도 방송 이름 안내 (시험 기능)</label>
+  <h2 style="font-size:20px;margin:16px 0 4px">방송 주소 직접 수정</h2>
   <div id="fields"></div>
   <button id="save" type="button">저장</button>
   <button id="reset" type="button">처음 값으로</button>
@@ -178,7 +183,7 @@ async function ensureCast() {
 /* ----- 재생 ----- */
 async function play(st) {
   current = st; mark(st.id);
-  { const n = presets.indexOf(st); speak((n >= 0 ? (n + 1) + '번 ' : '') + st.name + ' 재생합니다'); }
+  if (!(castSession() && hubVoiceOn())) { const n = presets.indexOf(st); speak((n >= 0 ? (n + 1) + '번 ' : '') + st.name + ' 재생합니다'); }
   say(st.name + ' 연결 중');
   stopLocal();
 
@@ -198,7 +203,20 @@ async function play(st) {
       info.metadata = md;
       const req = new chrome.cast.media.LoadRequest(info);
       req.autoplay = true;
-      await session.loadMedia(req);
+      let queued = false;
+      if (hubVoiceOn()) {   // 시험 기능: 안내 음성 → 방송 순서로 허브에 보냄
+        try {
+          const n = presets.indexOf(st);
+          const text = (n >= 0 ? (n + 1) + '번 ' : '') + st.name + ' 재생합니다';
+          const aurl = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + encodeURIComponent(text);
+          const q1 = new chrome.cast.media.QueueItem(new chrome.cast.media.MediaInfo(aurl, 'audio/mpeg'));
+          q1.autoplay = true; q1.preloadTime = 3;
+          const q2 = new chrome.cast.media.QueueItem(info); q2.autoplay = true;
+          await new Promise((ok, err) => session.getSessionObj().queueLoad(new chrome.cast.media.QueueLoadRequest([q1, q2]), ok, err));
+          queued = true;
+        } catch (e) { queued = false; }
+      }
+      if (!queued) await session.loadMedia(req);
       // 허브가 일시정지 상태로 받으면 재생 명령을 한 번 더 보냄
       const kick = () => {
         try {
@@ -258,7 +276,17 @@ $('#stop').addEventListener('click', stopAll);
    방송을 바꿀 때마다 한국어 음성으로 번호와 이름을 읽어 줌 */
 let presets = DEFAULT_STATIONS.slice(), pIdx = -1, kbd = false;
 const EXTRA = [/해피\s*FM/i, /MBC\s*표준/i, /러브\s*FM|Love\s*FM/i, /CBS\s*음악/i, /YTN/i];
+const PKEY = 'radio_presets_v1', HVKEY = 'radio_hubvoice_v1';
+function hubVoiceOn() { try { return localStorage.getItem(HVKEY) === '1'; } catch (e) { return false; } }
 function fillPresets() {
+  presets = DEFAULT_STATIONS.slice();
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) {}
+  if (Array.isArray(saved) && saved.length) {
+    const pool = DEFAULT_STATIONS.concat(allList), out = [];
+    saved.forEach((id) => { const f = pool.find((x) => x.id === id); if (f && !out.includes(f)) out.push(f); });
+    if (out.length) { presets = out.slice(0, 9); return; }
+  }
   EXTRA.forEach((re) => {
     const f = allList.find((s) => re.test(s.name));
     if (f && presets.length < 9 && !presets.includes(f)) presets.push(f);
@@ -356,7 +384,21 @@ function renderAll() {
 $('#q').addEventListener('input', renderAll);
 
 /* ----- 설정 (주소 수정) ----- */
+function buildPresetUi() {
+  const box = $('#presetBox'); box.innerHTML = '';
+  const pool = DEFAULT_STATIONS.concat(allList.filter((s) => !DEFAULT_STATIONS.some((d) => d.match.test(s.name))));
+  for (let i = 0; i < 9; i++) {
+    const l = document.createElement('label'); l.textContent = (i + 1) + '번';
+    const sel = document.createElement('select'); sel.style.cssText = 'width:100%;font-size:16px;padding:8px;background:#000;color:#fff;border:1px solid #666;border-radius:8px';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '(비움)'; sel.appendChild(o0);
+    pool.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });
+    if (presets[i]) sel.value = presets[i].id;
+    l.appendChild(sel); box.appendChild(l);
+  }
+  $('#hubvoice').checked = hubVoiceOn();
+}
 function buildFields() {
+  buildPresetUi();
   const f = $('#fields'); f.innerHTML = '';
   DEFAULT_STATIONS.forEach((st) => {
     const l = document.createElement('label'); l.textContent = st.name + ' 주소(m3u8)';
@@ -370,10 +412,17 @@ $('#save').addEventListener('click', () => {
   overrides = {};
   document.querySelectorAll('#fields input').forEach((i) => { if (i.value.trim()) overrides[i.dataset.id] = i.value.trim(); });
   try { localStorage.setItem(KEY, JSON.stringify(overrides)); } catch (e) {}
+  const ids = []; document.querySelectorAll('#presetBox select').forEach((x) => { if (x.value) ids.push(x.value); });
+  try {
+    if (ids.length) localStorage.setItem(PKEY, JSON.stringify(ids)); else localStorage.removeItem(PKEY);
+    localStorage.setItem(HVKEY, $('#hubvoice').checked ? '1' : '0');
+  } catch (e) {}
+  fillPresets();
   say('저장했습니다'); $('#panel').classList.remove('open');
 });
 $('#reset').addEventListener('click', () => {
-  overrides = {}; try { localStorage.removeItem(KEY); } catch (e) {}
+  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); } catch (e) {}
+  fillPresets();
   buildFields(); say('처음 값으로 돌렸습니다');
 });
 </script>
