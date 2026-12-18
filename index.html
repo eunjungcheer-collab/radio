@@ -83,6 +83,7 @@
 
 <footer>
   <button id="stop" type="button" aria-label="멈춤. 소리를 끕니다" style="width:calc(100% - 24px)">■ 멈춤</button>
+  <button id="padbtn" type="button" style="width:calc(100% - 24px);min-height:64px;margin:8px 12px 0;border:3px solid #ffd400;border-radius:18px;background:#222;color:#ffd400;font-size:26px;font-weight:800">번호판 화면으로 바꾸기</button>
   <button id="setbtn" type="button" aria-label="설정, 방송 주소 수정">설정</button>
 </footer>
 
@@ -532,6 +533,7 @@ function buildFields() {
     l.appendChild(i); f.appendChild(l);
   });
 }
+$('#padbtn').addEventListener('click', () => { try { localStorage.setItem(PADKEY, '1'); } catch (e) {} refreshPad(); speak('번호판 화면입니다. 숫자를 누르세요'); });
 $('#setbtn').addEventListener('click', () => { buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
 $('#closep').addEventListener('click', () => $('#panel').classList.remove('open'));
 $('#save').addEventListener('click', () => {
