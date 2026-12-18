@@ -51,6 +51,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private var pending: Pair<Array<MediaQueueItem>, Int>? = null
     private var connecting = false
+    private var backCount = 0
+    private var lastBack = 0L
 
     private val routeCallback = object : MediaRouter.Callback() {
         override fun onRouteAdded(r: MediaRouter, route: MediaRouter.RouteInfo) { maybeConnect() }
@@ -98,7 +100,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         web.loadUrl(startUrl)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { /* 뒤로 가기로 앱이 닫히지 않게 함 */ }
+            override fun handleOnBackPressed() {   // 실수로 나가지 않게: 3초 안에 3번 눌러야 폰 홈 화면으로 나감
+                val now = System.currentTimeMillis()
+                backCount = if (now - lastBack < 3000) backCount + 1 else 1
+                lastBack = now
+                if (backCount >= 3) { backCount = 0; moveTaskToBack(true) }
+            }
         })
         hideBars()
     }
@@ -193,6 +200,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }, 20000)
             }
         }
+
+        @JavascriptInterface fun exit() { ui.post { moveTaskToBack(true) } }
 
         @JavascriptInterface fun stop() {
             ui.post { castContext.sessionManager.currentCastSession?.remoteMediaClient?.stop() }
