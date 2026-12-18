@@ -108,6 +108,12 @@
   <input id="kti" type="text" inputmode="numeric" placeholder="여기를 누르고 키를 눌러 보세요" autocomplete="off">
   <p id="keytest" style="font-size:20px;color:#ffd400">마지막 키: -</p>
   <h2 style="font-size:20px;margin:16px 0 4px">방송 주소 직접 수정</h2>
+  <h2 style="font-size:22px;margin:18px 0 6px">방송 직접 추가</h2>
+  <label>방송 이름<input id="cname" type="text" placeholder="예: 원음방송" autocomplete="off"></label>
+  <label>방송 주소 (https://… 로 시작)<input id="curl" type="url" placeholder="https://…/playlist.m3u8" autocomplete="off"></label>
+  <button id="cadd" type="button" style="margin-top:8px;min-height:52px;font-size:20px">추가</button>
+  <div id="cmsg" style="margin-top:6px;color:#ffd400"></div>
+  <div id="clist"></div>
   <div id="fields"></div>
   <button id="save" type="button">저장</button>
   <button id="reset" type="button">처음 값으로</button>
@@ -344,7 +350,7 @@ async function play(st, retry) {
 function isHls(url) { return /\.m3u8(\?|$)/i.test(url) || /playlist|hls/i.test(url) && !/\.(mp3|aac)(\?|$)/i.test(url); }
 function ctype(url, st) {
   if (isHls(url)) return 'application/x-mpegURL';
-  return (st && st.codec && /aac/i.test(st.codec)) ? 'audio/aac' : 'audio/mpeg';
+  return ((st && st.codec && /aac/i.test(st.codec)) || /\.aac(\?|$)/i.test(url)) ? 'audio/aac' : 'audio/mpeg';
 }
 
 function playLocal(st, url) {
@@ -447,9 +453,12 @@ function buildPad() {
       () => n + '번 ' + (presets[n - 1] ? presets[n - 1].name : '비어 있음'));
     b.dataset.n = n;
   }
-  mk('ctl', '✱', '사용법 듣기', () => speak(helpText()), () => '별표, 사용법 듣기');
+  mk('ctl', '✱', '폰 홈으로', () => {
+    if (NA && typeof NA.exit === 'function') { speak('폰 홈 화면으로 나갑니다'); setTimeout(() => { try { NA.exit(); } catch (e) {} }, 1200); }
+    else speak('폰 홈 화면으로 나가는 기능은 전용 앱에서만 됩니다');
+  }, () => '별표, 폰 홈 화면으로 나가기');
   mk('ctl zero', '0', '멈춤', () => { speak('멈춥니다'); stopAll(); }, () => '영 번, 멈춤');
-  mk('ctl', '#', '지금 방송', () => speak(current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다'), () => '샵, 지금 방송');
+  mk('ctl', '#', '사용법·지금 방송', () => speak(helpText() + ' ' + (current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다')), () => '샵, 사용법과 지금 방송');
 }
 function refreshPad() {
   document.body.classList.toggle('pad', padOn());
@@ -474,7 +483,7 @@ function refreshPad() {
 })();
 function helpText() {
   return presets.map((s, i) => (i + 1) + '번 ' + s.name).join(', ') +
-    '. 위 아래 버튼으로 방송을 바꾸고, 영 번은 멈춤입니다.';
+    '. 영 번은 멈춤, 별표는 폰 홈 화면으로 나가기입니다. 모든 버튼은 꾹 눌러야 선택됩니다.';
 }
 document.addEventListener('keydown', (e) => {
   const kt = $('#keytest'); if (kt) kt.textContent = '마지막 키: ' + (e.key === ' ' ? '(스페이스)' : e.key) + ' (코드 ' + e.keyCode + ')';
@@ -501,7 +510,10 @@ document.addEventListener('keydown', (e) => {
 /* ----- 전체 방송 목록 (공개 라디오 목록에서 한국 방송을 불러옴) ----- */
 const ALL_KEY = 'radio_all_v1';
 const HOSTS = ['https://all.api.radio-browser.info', 'https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://at1.api.radio-browser.info'];
-let allList = [];
+const CKEY = 'radio_custom_v1';   // 직접 추가한 방송
+function loadCustom() { try { const a = JSON.parse(localStorage.getItem(CKEY) || '[]'); return Array.isArray(a) ? a.filter((x) => x && x.id && x.name && x.url) : []; } catch (e) { return []; } }
+function saveCustom(a) { try { localStorage.setItem(CKEY, JSON.stringify(a)); } catch (e) {} }
+let allList = loadCustom();
 
 async function fetchAll() {
   const path = '/json/stations/search?countrycode=KR&hidebroken=true&order=clickcount&reverse=true&limit=1000';
@@ -549,13 +561,41 @@ function renderAll() {
   let raw = await fetchAll();
   if (raw) { try { localStorage.setItem(ALL_KEY, JSON.stringify(raw)); } catch (e) {} }
   else { try { raw = JSON.parse(localStorage.getItem(ALL_KEY) || 'null'); } catch (e) {} }
-  if (!raw) { $('#allmsg').textContent = '전체 방송을 불러오지 못했습니다. 인터넷을 확인하고 다시 열어 주세요'; listResolve(); return; }
-  allList = cleanList(raw);
+  if (!raw) { $('#allmsg').textContent = '전체 방송을 불러오지 못했습니다. 인터넷을 확인하고 다시 열어 주세요'; fillPresets(); refreshPad(); renderAll(); listResolve(); return; }
+  allList = loadCustom().concat(cleanList(raw));
   fillPresets(); refreshPad();
   renderAll();
   listResolve();
 })();
 $('#q').addEventListener('input', renderAll);
+function renderCustom() {
+  const box = $('#clist'); box.innerHTML = '';
+  loadCustom().forEach((c) => {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:center;margin:6px 0';
+    const t = document.createElement('span'); t.style.cssText = 'flex:1;font-size:16px;word-break:break-all'; t.textContent = c.name; row.appendChild(t);
+    const d = document.createElement('button'); d.type = 'button'; d.textContent = '삭제'; d.style.cssText = 'min-height:40px;padding:0 14px';
+    d.addEventListener('click', () => {
+      saveCustom(loadCustom().filter((x) => x.id !== c.id));
+      allList = allList.filter((x) => x.id !== c.id);
+      try { const ids = JSON.parse(localStorage.getItem(PKEY) || 'null'); if (Array.isArray(ids)) localStorage.setItem(PKEY, JSON.stringify(ids.filter((i) => i !== c.id))); } catch (e) {}
+      fillPresets(); refreshPad(); renderAll(); buildPresetUi(); renderCustom(); $('#cmsg').textContent = c.name + ' 삭제했습니다';
+    });
+    row.appendChild(d); box.appendChild(row);
+  });
+}
+$('#cadd').addEventListener('click', () => {
+  const name = $('#cname').value.trim(), url = $('#curl').value.trim(), m = $('#cmsg');
+  if (!name) { m.textContent = '방송 이름을 입력해 주세요'; return; }
+  if (/^(mms|rtmp|rtsp):/i.test(url)) { m.textContent = 'mms, rtmp 주소는 지원하지 않습니다. https 로 시작하는 주소가 필요합니다'; return; }
+  if (!/^https?:\/\/\S+$/i.test(url)) { m.textContent = '주소는 https:// 로 시작해야 합니다'; return; }
+  const list = loadCustom();
+  list.push({ id: 'c_' + Date.now(), name, sub: '직접 추가', url });
+  saveCustom(list);
+  allList = loadCustom().concat(allList.filter((x) => !String(x.id).startsWith('c_')));
+  $('#cname').value = ''; $('#curl').value = '';
+  fillPresets(); refreshPad(); renderAll(); buildPresetUi(); renderCustom();
+  m.textContent = name + ' 추가했습니다. 위쪽 번호 목록에서 원하는 번호에 지정하고 저장하세요' + (/^http:/i.test(url) ? ' (http 주소는 허브로만 재생됩니다)' : '');
+});
 
 /* ----- 설정 (주소 수정) ----- */
 function buildPresetUi() {
@@ -588,6 +628,7 @@ $('#padbtn').addEventListener('click', () => { padSess = true; refreshPad(); win
 $('#exitapp').addEventListener('click', () => { try { if (NA && typeof NA.exit === 'function') NA.exit(); else say('앱을 새로 설치하면 이 버튼이 동작합니다'); } catch (e) {} });
 $('#unhub').addEventListener('click', () => { if (NA) { try { NA.disconnect(); } catch (e) {} say('허브 연결을 끊었습니다'); return; } const s = castSession(); if (s) { try { s.getSessionObj().stop(() => {}, () => {}); } catch (e) {} } stopLocal(); current = null; mark(null); say('허브 연결을 끊었습니다. 다음 방송을 누르면 스피커를 다시 고릅니다'); $('#panel').classList.remove('open'); });
 function fillNaDev() {
+  renderCustom();
   if (!NA) return; $('#exitapp').style.display = 'block'; $('#nadevwrap').style.display = 'block';
   let names = []; try { names = JSON.parse(NA.listDevices() || '[]'); } catch (e) {}
   const cur = NA.getDevice(); const sel = $('#nadev'); sel.innerHTML = '';
@@ -595,7 +636,7 @@ function fillNaDev() {
   names.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
   if (cur) sel.value = cur;
 }
-$('#setbtn').addEventListener('click', () => { fillNaDev(); buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
+$('#setbtn').addEventListener('click', () => { fillNaDev(); renderCustom(); buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
 $('#closep').addEventListener('click', () => $('#panel').classList.remove('open'));
 $('#save').addEventListener('click', () => {
   overrides = {};
@@ -620,7 +661,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-7';
+const APP_VER = '20261219-8';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
