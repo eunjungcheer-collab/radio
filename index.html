@@ -70,6 +70,10 @@
   <div id="presetBox"></div>
   <label style="margin-top:12px"><input id="hubvoice" type="checkbox" style="width:auto"> 허브에서도 방송 이름 안내 (시험 기능)</label>
   <label style="margin-top:12px"><input id="vq" type="checkbox" style="width:auto"> 허브에 대고 "다음", "이전"으로 방송 넘기기 (시험 기능, 1~9번 방송을 한 줄로 보냄)</label>
+  <h2 style="font-size:20px;margin:16px 0 4px">키 시험</h2>
+  <p class="hint">아래 칸을 눌러 키보드로 숫자나 방향키를 눌러 보세요. 폰이 앱에 어떤 키를 보내는지 보여 줍니다.</p>
+  <input id="kti" type="text" inputmode="numeric" placeholder="여기를 누르고 키를 눌러 보세요" autocomplete="off">
+  <p id="keytest" style="font-size:20px;color:#ffd400">마지막 키: -</p>
   <h2 style="font-size:20px;margin:16px 0 4px">방송 주소 직접 수정</h2>
   <div id="fields"></div>
   <button id="save" type="button">저장</button>
@@ -332,7 +336,8 @@ function helpText() {
     '. 위 아래 버튼으로 방송을 바꾸고, 영 번은 멈춤입니다.';
 }
 document.addEventListener('keydown', (e) => {
-  if (e.target && e.target.id === 'q') return;
+  const kt = $('#keytest'); if (kt) kt.textContent = '마지막 키: ' + (e.key === ' ' ? '(스페이스)' : e.key) + ' (코드 ' + e.keyCode + ')';
+  if (e.target && (e.target.id === 'q' || e.target.id === 'kti')) return;
   const k = e.key; let ok = true;
   const onBtn = e.target && e.target.tagName === 'BUTTON';
   if (!kbd) { kbd = true; statusEl.setAttribute('aria-live', 'off'); }   // 음성 겹침 방지
