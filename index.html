@@ -198,7 +198,7 @@ function watchHub(session, onFail) {
     } catch (e) {}
   }, 600);
 }
-async function play(st) {
+async function play(st, retry) {
   current = st; mark(st.id);
   try { localStorage.setItem('radio_last_v1', st.id); } catch (e) {}
   if (!(castSession() && hubVoiceOn())) { const n = presets.indexOf(st); speak((n >= 0 ? (n + 1) + '번 ' : '') + st.name + ' 재생합니다'); }
@@ -279,7 +279,14 @@ async function play(st) {
       say(st.name + ' 재생합니다');
       return;
     } catch (e) {
+      const detail = (e && (e.code || e.description || e.message)) || String(e);
+      if (!retry) {   // 끊긴 연결이 남아 있을 수 있어 한 번 끊고 다시 시도
+        try { cast.framework.CastContext.getInstance().endCurrentSession(true); } catch (e2) {}
+        sayv('허브 연결을 다시 시도합니다');
+        return play(st, true);
+      }
       sayv('허브로 보내지 못했습니다. 휴대폰에서 재생합니다');
+      statusEl.textContent = '허브로 보내지 못했습니다. 휴대폰에서 재생합니다 [' + detail + ']';
     }
   }
   if (/^http:\/\//i.test(url) && location.protocol === 'https:') {
