@@ -390,8 +390,8 @@ function go(i) {
   const st = presets[pIdx];
   play(st);
 }
-const PADKEY = 'radio_pad_v1';
-function padOn() { try { return localStorage.getItem(PADKEY) === '1' || /[?&]pad=1/.test(location.search); } catch (e) { return false; } }
+const PADKEY = 'radio_pad_v2';   // 기본값은 번호판 켜짐. 설정에서 끈 경우에만 일반 화면
+function padOn() { try { if (/[?&]pad=0/.test(location.search)) return false; return localStorage.getItem(PADKEY) !== '0'; } catch (e) { return true; } }
 function buildPad() {
   const pad = $('#pad'); if (pad.dataset.built) return; pad.dataset.built = '1';
   const mk = (cls, big, small, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls;
@@ -557,6 +557,11 @@ $('#reset').addEventListener('click', () => {
   buildFields(); say('처음 값으로 돌렸습니다');
 });
 try { refreshPad(); } catch (e) {}
+/* 화면이 저절로 꺼지지 않게 함(지원하는 브라우저에서) */
+let wl = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', keepAwake); keepAwake();
+document.addEventListener('click', () => { if (!wl || wl.released) keepAwake(); });
 </script>
 </body>
 </html>
