@@ -23,7 +23,18 @@
   button.station:focus-visible, #stop:focus-visible, #setbtn:focus-visible { outline: 6px solid #4da3ff; outline-offset: 3px; }
   #stop { min-height: 100px; border: 4px solid #ff5a5a; border-radius: 24px; background: #300;
     color: #fff; font-size: 38px; font-weight: 900; cursor: pointer; }
-  footer { text-align: center; padding: 0 12px 12px; }
+  footer { text-align: center; padding: 8px 12px 12px; position: sticky; bottom: 0; background: #000; border-top: 2px solid #333; }
+  #allwrap { padding: 4px 12px 16px; }
+  #allwrap h2 { font-size: 28px; margin: 12px 0 8px; }
+  #q { width: 100%; font-size: 26px; padding: 14px; border-radius: 16px; border: 3px solid #fff; background: #111; color: #fff; }
+  #all { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  button.item { min-height: 76px; text-align: left; padding: 10px 16px; border: 3px solid #888; border-radius: 16px;
+    background: #111; color: #fff; font-size: 28px; font-weight: 800; cursor: pointer; }
+  button.item small { display: block; font-size: 18px; font-weight: 500; color: #bbb; }
+  button.item.on { background: #ffd400; color: #000; border-color: #ffd400; }
+  button.item.on small { color: #222; }
+  button.item:focus-visible { outline: 6px solid #4da3ff; outline-offset: 3px; }
+  #allmsg { font-size: 20px; color: #ccc; }
   #setbtn { background: none; border: 0; color: #888; font-size: 16px; padding: 10px; }
   #panel { display: none; padding: 12px; background: #111; border-top: 2px solid #444; }
   #panel.open { display: block; }
@@ -39,7 +50,14 @@
   <p id="status" role="status" aria-live="assertive">방송을 누르세요</p>
 </header>
 
-<main id="list" aria-label="방송 목록"></main>
+<main id="list" aria-label="자주 듣는 방송"></main>
+
+<section id="allwrap" aria-label="전체 방송">
+  <h2>전체 방송</h2>
+  <input id="q" type="search" placeholder="방송 이름 찾기" aria-label="방송 이름 찾기" autocomplete="off">
+  <p id="allmsg" role="status">전체 방송을 불러오는 중입니다</p>
+  <div id="all"></div>
+</section>
 
 <footer>
   <button id="stop" type="button" aria-label="멈춤. 소리를 끕니다" style="width:calc(100% - 24px)">■ 멈춤</button>
@@ -92,7 +110,7 @@ DEFAULT_STATIONS.forEach((st) => {
   listEl.appendChild(b);
 });
 function mark(id) {
-  document.querySelectorAll('.station').forEach((b) => {
+  document.querySelectorAll('button[data-id]').forEach((b) => {
     const on = b.dataset.id === id;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -152,7 +170,7 @@ async function play(st) {
 
   if (session) {
     try {
-      const info = new chrome.cast.media.MediaInfo(url, 'application/x-mpegURL');
+      const info = new chrome.cast.media.MediaInfo(url, ctype(url, st));
       info.streamType = chrome.cast.media.StreamType.LIVE;
       const md = new chrome.cast.media.GenericMediaMetadata();
       md.title = st.name; md.subtitle = st.sub;
@@ -167,9 +185,15 @@ async function play(st) {
   playLocal(st, url);
 }
 
+function isHls(url) { return /\.m3u8(\?|$)/i.test(url) || /playlist|hls/i.test(url) && !/\.(mp3|aac)(\?|$)/i.test(url); }
+function ctype(url, st) {
+  if (isHls(url)) return 'application/x-mpegURL';
+  return (st && st.codec && /aac/i.test(st.codec)) ? 'audio/aac' : 'audio/mpeg';
+}
+
 function playLocal(st, url) {
   try {
-    if (window.Hls && Hls.isSupported()) {
+    if (isHls(url) && window.Hls && Hls.isSupported()) {
       hls = new Hls({ lowLatencyMode: false });
       hls.loadSource(url); hls.attachMedia(player);
       hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { say(st.name + ' 방송이 나오지 않습니다'); mark(null); } });
@@ -190,6 +214,62 @@ $('#stop').addEventListener('click', () => {
   if (s) { try { s.getSessionObj().stop(() => {}, () => {}); } catch (e) {} }
   current = null; mark(null); say('멈췄습니다');
 });
+
+/* ----- 전체 방송 목록 (공개 라디오 목록에서 한국 방송을 불러옴) ----- */
+const ALL_KEY = 'radio_all_v1';
+const HOSTS = ['https://all.api.radio-browser.info', 'https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://at1.api.radio-browser.info'];
+let allList = [];
+
+async function fetchAll() {
+  const path = '/json/stations/search?countrycode=KR&hidebroken=true&order=clickcount&reverse=true&limit=1000';
+  for (const h of HOSTS) {
+    try {
+      const r = await fetch(h + path);
+      if (!r.ok) continue;
+      return await r.json();
+    } catch (e) {}
+  }
+  return null;
+}
+function cleanList(raw) {
+  const seen = new Set(), out = [];
+  raw.forEach((s) => {
+    const url = (s.url_resolved || s.url || '').trim();
+    const name = (s.name || '').trim();
+    if (!name || !/^https:\/\//i.test(url)) return;   // 허브 재생은 https 주소만
+    const key = name.replace(/\s+/g, '').toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ id: 'rb-' + s.stationuuid, name: name, sub: (s.tags || '').split(',').slice(0, 3).join(' · ') || '라디오', url: url, codec: s.codec });
+  });
+  return out;
+}
+function renderAll() {
+  const q = $('#q').value.trim().replace(/\s+/g, '').toLowerCase();
+  const box = $('#all'); box.innerHTML = '';
+  const shown = allList.filter((s) => !q || s.name.replace(/\s+/g, '').toLowerCase().includes(q));
+  shown.slice(0, 300).forEach((st) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'item'; b.dataset.id = st.id;
+    b.setAttribute('aria-label', st.name + ' 방송 듣기');
+    b.innerHTML = '';
+    b.appendChild(document.createTextNode(st.name));
+    const sm = document.createElement('small'); sm.textContent = st.sub; b.appendChild(sm);
+    if (current && current.id === st.id) b.classList.add('on');
+    b.addEventListener('click', () => play(st));
+    box.appendChild(b);
+  });
+  $('#allmsg').textContent = shown.length ? ('방송 ' + shown.length + '개' + (shown.length > 300 ? ' (위쪽 300개만 표시, 이름을 검색해 보세요)' : '')) : '찾는 방송이 없습니다';
+}
+(async function loadAll() {
+  let raw = await fetchAll();
+  if (raw) { try { localStorage.setItem(ALL_KEY, JSON.stringify(raw)); } catch (e) {} }
+  else { try { raw = JSON.parse(localStorage.getItem(ALL_KEY) || 'null'); } catch (e) {} }
+  if (!raw) { $('#allmsg').textContent = '전체 방송을 불러오지 못했습니다. 인터넷을 확인하고 다시 열어 주세요'; return; }
+  allList = cleanList(raw);
+  renderAll();
+})();
+$('#q').addEventListener('input', renderAll);
 
 /* ----- 설정 (주소 수정) ----- */
 function buildFields() {
