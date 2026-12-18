@@ -93,6 +93,7 @@
   <p class="hint">빈칸은 건너뜁니다. 저장하면 숫자 키 1~9에 이 순서로 연결됩니다.</p>
   <div id="presetBox"></div>
   <label style="margin-top:12px"><input id="hubvoice" type="checkbox" style="width:auto"> 허브에서도 방송 이름 안내 (시험 기능)</label>
+  <button id="unhub" type="button" style="margin-top:12px;min-height:56px;font-size:20px">허브 연결 끊기 (다른 스피커로 바꿀 때)</button>
   <label style="margin-top:12px"><input id="padon" type="checkbox" style="width:auto"> 번호판 화면 (큰 숫자 1~9, 시각장애인용. 제목을 2초 길게 누르면 설정이 열림)</label>
   <label style="margin-top:12px">허브 전용 수신기 앱 ID (있으면 "이전"과 안내 음성이 함께 됨)<input id="appid" type="text" placeholder="예: 1A2B3C4D" autocomplete="off"></label>
   <label style="margin-top:12px"><input id="vq" type="checkbox" style="width:auto"> 허브에 대고 "다음", "이전"으로 방송 넘기기 (시험 기능, 1~9번 방송을 한 줄로 보냄)</label>
@@ -350,7 +351,12 @@ function stopLocal() {
 function stopAll() {
   stopLocal();
   const s = castSession();
-  if (s) { try { s.getSessionObj().stop(() => {}, () => {}); } catch (e) {} }
+  if (s) {   // 소리만 멈추고 허브와의 연결은 유지: 다음에 기기 선택 창이 다시 뜨지 않게 함
+    try {
+      const ms = s.getSessionObj().media && s.getSessionObj().media[0];
+      if (ms) ms.stop(new chrome.cast.media.StopRequest(), () => {}, () => {});
+    } catch (e) {}
+  }
   current = null; mark(null); sayv('멈췄습니다');
 }
 $('#stop').addEventListener('click', stopAll);
@@ -534,6 +540,7 @@ function buildFields() {
   });
 }
 $('#padbtn').addEventListener('click', () => { try { localStorage.setItem(PADKEY, '1'); } catch (e) {} refreshPad(); speak('번호판 화면입니다. 숫자를 누르세요'); });
+$('#unhub').addEventListener('click', () => { const s = castSession(); if (s) { try { s.getSessionObj().stop(() => {}, () => {}); } catch (e) {} } stopLocal(); current = null; mark(null); say('허브 연결을 끊었습니다. 다음 방송을 누르면 스피커를 다시 고릅니다'); $('#panel').classList.remove('open'); });
 $('#setbtn').addEventListener('click', () => { buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
 $('#closep').addEventListener('click', () => $('#panel').classList.remove('open'));
 $('#save').addEventListener('click', () => {
