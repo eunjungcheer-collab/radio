@@ -224,6 +224,13 @@ async function play(st) {
             const m2 = new chrome.cast.media.GenericMediaMetadata(); m2.title = x.name; m2.subtitle = x.sub; mi.metadata = m2;
             const qi = new chrome.cast.media.QueueItem(mi); qi.autoplay = true;
             if (x === st) start = items.length;
+            if (hubVoiceOn()) {   // 방송 앞에 안내 음성을 붙임: "다음"으로 넘기면 안내 후 방송이 나옴
+              const n = presets.indexOf(x);
+              const text = (n >= 0 ? (n + 1) + '번 ' : '') + x.name + ' 재생합니다';
+              const aurl = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + encodeURIComponent(text);
+              const ai = new chrome.cast.media.QueueItem(new chrome.cast.media.MediaInfo(aurl, 'audio/mpeg'));
+              ai.autoplay = true; items.push(ai);
+            }
             items.push(qi);
           });
           const ql = new chrome.cast.media.QueueLoadRequest(items);
