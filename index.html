@@ -100,6 +100,7 @@
   <label id="nadevwrap" style="margin-top:12px;display:none">허브 스피커 (전용 앱) — 여기서 고른 스피커로 항상 자동 연결<select id="nadev"></select></label>
   <button id="exitapp" type="button" style="display:none;margin-top:12px;min-height:56px;font-size:20px">폰 홈 화면으로 나가기 (앱은 계속 켜져 있음)</button>
   <button id="unhub" type="button" style="margin-top:12px;min-height:56px;font-size:20px">허브 연결 끊기 (다른 스피커로 바꿀 때)</button>
+  <label style="margin-top:12px"><input id="touchsay" type="checkbox" style="width:auto"> 번호판을 만질 때 방송 이름 읽어 주기 (폰 자체에 안내 음성이 있으면 끄세요)</label>
   <label style="margin-top:12px"><input id="padon" type="checkbox" style="width:auto"> 번호판 화면 (큰 숫자 1~9, 시각장애인용. 제목을 2초 길게 누르면 설정이 열림)</label>
   <label style="margin-top:12px">허브 전용 수신기 앱 ID (있으면 "이전"과 안내 음성이 함께 됨)<input id="appid" type="text" placeholder="예: 1A2B3C4D" autocomplete="off"></label>
   <label style="margin-top:12px"><input id="vq" type="checkbox" style="width:auto"> 허브에 대고 "다음", "이전"으로 방송 넘기기 (시험 기능, 1~9번 방송을 한 줄로 보냄)</label>
@@ -430,6 +431,8 @@ function go(i) {
   const st = presets[pIdx];
   play(st);
 }
+const TSKEY = 'radio_touchsay_v1';   // 번호판을 만질 때 방송 이름 읽기 (기본 켜짐)
+function touchSayOn() { try { return localStorage.getItem(TSKEY) !== '0'; } catch (e) { return true; } }
 const PADKEY = 'radio_pad_v2';   // 기본값은 번호판 켜짐. 설정에서 끈 경우에만 일반 화면
 let padSess = null;   // 이번 실행에서만 화면을 바꿀 때 사용(저장 안 함 → 앱을 다시 열면 번호판)
 function padOn() { try { if (padSess !== null) return padSess; if (/[?&]pad=0/.test(location.search)) return false; return localStorage.getItem(PADKEY) !== '0'; } catch (e) { return true; } }
@@ -445,7 +448,7 @@ function buildPad() {
     b.addEventListener('pointerdown', (e) => {
       kbd = true; active = true; b.classList.add('holding');
       heard = false;
-      try { speak(label(), () => { heard = true; }); } catch (x) {}          // 만지면 번호와 이름을 읽어 줌
+      if (touchSayOn()) { try { speak(label(), () => { heard = true; }); } catch (x) {} }          // 만지면 번호와 이름을 읽어 줌 (설정에서 끌 수 있음)
       clearTimeout(tm);
       tm = setTimeout(() => { if (!active) return; cancel(); try { navigator.vibrate && navigator.vibrate(60); } catch (x) {} fn(); }, HOLD_MS);
     });
@@ -455,7 +458,7 @@ function buildPad() {
     });
     b.addEventListener('pointerup', () => {   // 짧게 만지고 뗐는데 닿을 때 음성이 막혔으면(아이폰) 뗄 때 읽어 줌
       const shortPress = active; cancel();
-      if (shortPress && !heard) { try { speak(label()); } catch (x) {} }
+      if (shortPress && !heard && touchSayOn()) { try { speak(label()); } catch (x) {} }
     });
     ['pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, cancel));
     b.addEventListener('click', (e) => { if (e.detail === 0) fn(); });   // 키보드·TalkBack 등 터치 아닌 실행
@@ -630,7 +633,7 @@ function buildPresetUi() {
   }
   $('#hubvoice').checked = hubVoiceOn();
   $('#vq').checked = vqOn();
-  $('#appid').value = rxId(); $('#padon').checked = padOn();
+  $('#appid').value = rxId(); $('#padon').checked = padOn(); $('#touchsay').checked = touchSayOn();
 }
 function buildFields() {
   buildPresetUi();
@@ -667,6 +670,7 @@ $('#save').addEventListener('click', () => {
     localStorage.setItem(HVKEY, $('#hubvoice').checked ? '1' : '0');
     localStorage.setItem(VQKEY, $('#vq').checked ? '1' : '0');
     localStorage.setItem(PADKEY, $('#padon').checked ? '1' : '0');
+    localStorage.setItem(TSKEY, $('#touchsay').checked ? '1' : '0');
     const aid = $('#appid').value.trim(); if (aid) localStorage.setItem('radio_appid_v1', aid); else localStorage.removeItem('radio_appid_v1');
   } catch (e) {}
   fillPresets(); refreshPad();
@@ -674,13 +678,13 @@ $('#save').addEventListener('click', () => {
   say('저장했습니다'); $('#panel').classList.remove('open');
 });
 $('#reset').addEventListener('click', () => {
-  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); localStorage.removeItem('radio_appid_v1'); localStorage.removeItem(PADKEY); } catch (e) {}
+  overrides = {}; try { localStorage.removeItem(KEY); localStorage.removeItem(PKEY); localStorage.removeItem(HVKEY); localStorage.removeItem(VQKEY); localStorage.removeItem('radio_appid_v1'); localStorage.removeItem(PADKEY); localStorage.removeItem(TSKEY); } catch (e) {}
   fillPresets(); refreshPad();
   buildFields(); say('처음 값으로 돌렸습니다');
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-13';
+const APP_VER = '20261219-14';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
