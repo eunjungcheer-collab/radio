@@ -188,6 +188,16 @@ async function ensureCast() {
 }
 
 /* ----- 재생 ----- */
+function watchHub(session, onFail) {
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    if (Date.now() - t0 > 9000) { clearInterval(iv); return; }
+    try {
+      const ms = session.getMediaSession();
+      if (ms && ms.playerState === 'IDLE' && ms.idleReason === 'ERROR') { clearInterval(iv); onFail(); }
+    } catch (e) {}
+  }, 600);
+}
 async function play(st) {
   current = st; mark(st.id);
   try { localStorage.setItem('radio_last_v1', st.id); } catch (e) {}
@@ -252,6 +262,10 @@ async function play(st) {
         } catch (e) { queued = false; }
       }
       if (!queued) await session.loadMedia(req);
+      else if (hubVoiceOn()) watchHub(session, () => {   // 안내 음성을 허브가 못 틀면 알리고 방송만 보냄
+        sayv('허브에서 안내 음성이 재생되지 않아 방송만 보냅니다');
+        session.loadMedia(req).catch(() => {});
+      });
       // 허브가 일시정지 상태로 받으면 재생 명령을 한 번 더 보냄
       const kick = () => {
         try {
