@@ -344,6 +344,8 @@ async function play(st, retry) {
   if (/^http:\/\//i.test(url) && location.protocol === 'https:') {
     sayv(st.name + '은 허브로만 들을 수 있습니다. 허브를 연결해 주세요'); mark(null); return;
   }
+  await waitSpeech();   // 폰에서 재생할 때는 방송 이름 안내를 먼저 끝까지 말함
+  if (current !== st) return;
   playLocal(st, url);
 }
 
@@ -414,9 +416,14 @@ function speak(t) {
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 0.95;
+    speechEnd = new Promise((ok) => { u.onend = ok; u.onerror = ok; setTimeout(ok, 5000); });
     speechSynthesis.speak(u);
   } catch (e) {}
 }
+let speechEnd = Promise.resolve();
+function waitSpeech() { return NA ? Promise.resolve() : speechEnd; }   // 안내 음성이 끝날 때까지 (최대 5초)
+/* 아이폰 등: 첫 터치 때 음성을 한 번 열어 두어야 이후 안내가 막히지 않음 */
+document.addEventListener('pointerdown', () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }, { once: true, capture: true });
 function go(i) {
   pIdx = (i + presets.length) % presets.length;
   const st = presets[pIdx];
@@ -661,7 +668,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-10';
+const APP_VER = '20261219-11';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
