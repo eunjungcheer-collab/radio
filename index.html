@@ -37,7 +37,8 @@
   #allmsg { font-size: 20px; color: #ccc; }
   #setbtn { background: none; border: 0; color: #888; font-size: 16px; padding: 10px; }
   #panel { display: none; padding: 12px; background: #111; border-top: 2px solid #444; }
-  #panel.open { display: block; }
+  #panel.open { display: block; position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: #111; padding: 16px 16px 40px; }
+  #closep { width: 100%; min-height: 64px; font-size: 24px; font-weight: 800; border-radius: 14px; border: 3px solid #fff; background: #222; color: #fff; margin: 0 0 12px; }
   #panel label { display: block; margin: 10px 0 4px; font-size: 16px; color: #ddd; }
   #panel input { width: 100%; font-size: 15px; padding: 8px; border-radius: 8px; border: 1px solid #666; background: #000; color: #fff; }
   #panel button { margin: 12px 8px 0 0; padding: 10px 16px; font-size: 16px; border-radius: 10px; border: 1px solid #888; background: #222; color: #fff; }
@@ -64,7 +65,8 @@
   <button id="setbtn" type="button" aria-label="설정, 방송 주소 수정">설정</button>
 </footer>
 
-<section id="panel" aria-label="방송 주소 설정">
+<section id="panel" aria-label="설정">
+  <button id="closep" type="button">← 닫기</button>
   <h2 style="font-size:20px;margin:8px 0">번호 방송 지정 (1~9번)</h2>
   <p class="hint">빈칸은 건너뜁니다. 저장하면 숫자 키 1~9에 이 순서로 연결됩니다.</p>
   <div id="presetBox"></div>
@@ -441,7 +443,8 @@ function buildFields() {
     l.appendChild(i); f.appendChild(l);
   });
 }
-$('#setbtn').addEventListener('click', () => { buildFields(); $('#panel').classList.toggle('open'); });
+$('#setbtn').addEventListener('click', () => { buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
+$('#closep').addEventListener('click', () => $('#panel').classList.remove('open'));
 $('#save').addEventListener('click', () => {
   overrides = {};
   document.querySelectorAll('#fields input').forEach((i) => { if (i.value.trim()) overrides[i.dataset.id] = i.value.trim(); });
