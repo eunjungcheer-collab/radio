@@ -434,6 +434,7 @@ function go(i) {
 const TSKEY = 'radio_touchsay_v1';   // 번호판을 만질 때 방송 이름 읽기 (기본 켜짐)
 function touchSayOn() { try { return localStorage.getItem(TSKEY) !== '0'; } catch (e) { return true; } }
 const PADKEY = 'radio_pad_v2';   // 기본값은 번호판 켜짐. 설정에서 끈 경우에만 일반 화면
+function padStored() { try { return localStorage.getItem(PADKEY) !== '0'; } catch (e) { return true; } }   // 설정에 저장된 값(이번 실행의 임시 전환과 별개)
 let padSess = null;   // 이번 실행에서만 화면을 바꿀 때 사용(저장 안 함 → 앱을 다시 열면 번호판)
 function padOn() { try { if (padSess !== null) return padSess; if (/[?&]pad=0/.test(location.search)) return false; return localStorage.getItem(PADKEY) !== '0'; } catch (e) { return true; } }
 const HOLD_MS = 800;   // 이 시간 이상 꾹 누르고 있어야 선택됨 (스치거나 더듬기만 하면 선택 안 됨)
@@ -633,7 +634,7 @@ function buildPresetUi() {
   }
   $('#hubvoice').checked = hubVoiceOn();
   $('#vq').checked = vqOn();
-  $('#appid').value = rxId(); $('#padon').checked = padOn(); $('#touchsay').checked = touchSayOn();
+  $('#appid').value = rxId(); $('#padon').checked = padStored(); $('#touchsay').checked = touchSayOn();
 }
 function buildFields() {
   buildPresetUi();
@@ -684,7 +685,7 @@ $('#reset').addEventListener('click', () => {
 });
 try { refreshPad(); } catch (e) {}
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-14';
+const APP_VER = '20261219-15';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
