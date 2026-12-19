@@ -413,7 +413,7 @@ function fillPresets() {
   });
 }
 const NA = window.Native || null;   // 전용 앱 안에서 열렸을 때만 있음
-window.onNative = (m) => { try { sayv(m); } catch (e) {} };
+window.onNative = (m) => { try { say(m); const was = muteOn(); try { localStorage.setItem(MUTEKEY, '0'); } catch (e) {} speak(m); try { localStorage.setItem(MUTEKEY, was ? '1' : '0'); } catch (e) {} } catch (e) {} };   // 연결 문제 안내는 음성 끄기 상태에서도 말함
 const MUTEKEY = 'radio_mute_v1';   // 모든 안내 음성 끄기
 function muteOn() { try { return localStorage.getItem(MUTEKEY) === '1'; } catch (e) { return false; } }
 const SCRKEY = 'radio_screenvoice_v1';   // 모든 음성을 꺼도 '지금 어떤 화면인지'만 말하기
@@ -702,7 +702,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-18';
+const APP_VER = '20261219-19';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {

@@ -69,7 +69,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             failCount++
             // 첫 접속이 순간적으로 실패하는 일이 잦아 조용히 두 번 더 시도하고, 그래도 안 될 때만 알림
             if (failCount <= 2) ui.postDelayed({ if (pending != null) ensureConnected() }, 1500)
-            else { failCount = 0; if (pending != null) notify("스피커에 연결하지 못했습니다") }
+            else { failCount = 0; if (pending != null) warnOnce() }
         }
         override fun onSessionEnding(s: CastSession) {}
         override fun onSessionEnded(s: CastSession, e: Int) { connecting = false; if (pending != null) ui.postDelayed({ ensureConnected() }, 500) }
@@ -170,10 +170,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ui.postDelayed({ connecting = false }, 8000)
     }
 
+    private var warned = 0
+    private fun warnOnce() {
+        if (pending == null) return
+        warned++
+        notify("스피커에 연결되지 않습니다. 스피커 전원과 와이파이가 켜져 있는지 확인해 주세요. 연결되면 자동으로 방송이 나옵니다")
+        // 연결될 때까지 40초마다 최대 3번 더 알려 줌
+        if (warned < 4) { val my = gen; ui.postDelayed({ if (my == gen && pending != null) warnOnce() }, 40000) }
+    }
+
     private fun flush() {
         val p = pending ?: return
         val client = castContext.sessionManager.currentCastSession?.remoteMediaClient ?: return
         pending = null
+        if (warned > 0) { warned = 0; notify("스피커에 연결되었습니다. 방송을 시작합니다") }
         @Suppress("DEPRECATION")
         client.queueLoad(p.first, p.second, MediaStatus.REPEAT_MODE_REPEAT_ALL, null)
     }
@@ -202,11 +212,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             ui.post {
                 pending = Pair(items, start)
-                val my = ++gen
+                val my = ++gen; warned = 0
                 ensureConnected()
-                ui.postDelayed({
-                    if (my == gen && pending != null) notify("스피커를 찾지 못했습니다. 와이파이와 스피커 전원을 확인해 주세요")
-                }, 20000)
+                ui.postDelayed({ if (my == gen && pending != null) warnOnce() }, 20000)
             }
         }
 
