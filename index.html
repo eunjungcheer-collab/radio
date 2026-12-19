@@ -524,8 +524,20 @@ function refreshPad() {
 function goPhoneHome() {
   if (NA && typeof NA.exit === 'function') { speak('폰 홈 화면으로 나갑니다'); setTimeout(() => { try { NA.exit(); } catch (e) {} }, 1200); }
   else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) speak('아이폰에서는 앱이 홈 화면으로 나갈 수 없습니다. 홈 버튼을 누르거나 화면 맨 아래에서 위로 쓸어 올리세요. 방송은 계속 나옵니다');
-  else speak(NA ? '앱이 옛 버전입니다. 새 앱을 다시 설치해 주세요' : '폰 홈 화면으로 나가는 기능은 전용 앱에서만 됩니다');
+  else if (NA) speak('앱이 옛 버전입니다. 새 앱을 다시 설치해 주세요');
+  else {   // 인터넷 창·바로가기: 창 닫기를 시도하고, 안 되면 홈 버튼 안내
+    speak('폰 홈 화면으로 나갑니다');
+    setTimeout(() => { try { window.close(); } catch (e) {} }, 1200);
+    setTimeout(() => { if (!document.hidden) speak('이 화면에서는 직접 나갈 수 없습니다. 폰의 홈 버튼을 눌러 주세요. 방송은 계속 나옵니다'); }, 2800);
+  }
 }
+// 전용 앱: 볼륨 버튼을 빠르게 두 번 누르면 켜짐/꺼짐 (앱 화면이 켜져 있을 때)
+window.onToggle = () => {
+  if (current) { speak('멈춥니다'); stopAll(); return; }
+  let last = null; try { last = localStorage.getItem('radio_last_v1'); } catch (e) {}
+  const li = presets.findIndex((x) => x.id === last);
+  go(li >= 0 ? li : 0);
+};
 function speakInfo() {
   speak(helpText() + ' ' + (current ? ((presets.indexOf(current) + 1 ? presets.indexOf(current) + 1 + '번 ' : '') + current.name + ' 재생 중입니다') : '재생 중인 방송이 없습니다'));
 }
@@ -719,7 +731,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-27';
+const APP_VER = '20261219-28';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {

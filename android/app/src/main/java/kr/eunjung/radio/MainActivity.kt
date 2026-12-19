@@ -162,6 +162,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         super.onStop()
     }
 
+    private var lastVol = 0L
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
+        if ((e.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || e.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+            val now = System.currentTimeMillis()
+            if (now - lastVol < 600) {   // 볼륨 버튼 두 번 빠르게 → 켜짐/꺼짐
+                lastVol = 0L
+                ui.post { web.evaluateJavascript("window.onToggle && window.onToggle()", null) }
+                return true
+            }
+            lastVol = now
+        }
+        return super.dispatchKeyEvent(e)
+    }
+
     override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
 
     override fun onInit(status: Int) {
