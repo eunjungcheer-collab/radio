@@ -142,7 +142,8 @@ window['__onGCastApiAvailable'] = function (ok) {
 const DEFAULT_STATIONS = [
   { id: 'cool',    name: 'KBS 쿨FM',   sub: '가요·음악', match: /kbs\s*(cool|쿨)\s*fm/i, url: '' },
   { id: 'classic', name: 'KBS 클래식FM', sub: '클래식',   match: /kbs\s*(classic|클래식)\s*fm/i, url: '' },
-  { id: 'fm4u',    name: 'MBC FM4U',   sub: '음악',     match: /mbc\s*fm4u/i, url: '' },
+  { id: 'fm4u',    name: 'MBC FM4U',   sub: '음악',     match: /mbc\s*fm4u/i,
+    api: 'https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=mfm', url: '' },
   { id: 'power',   name: 'SBS 파워FM', sub: '가요·토크', match: /sbs\s*(power|파워)\s*fm/i,
     api: 'https://apis.sbs.co.kr/play-api/1.0/onair/channel/S07?v_type=2&platform=pcweb&protocol=hls&ssl=Y&jwt-token=&rnd=1', url: '' },
 ];
@@ -187,8 +188,10 @@ async function resolveUrl(st) {
   }
   if (st.api) {
     try {
-      const r = await fetch(st.api, { cache: 'no-store' });
-      const txt = (await r.text()).trim();
+      let txt = '';
+      try { const r = await fetch(st.api, { cache: 'no-store' }); txt = (await r.text()).trim(); } catch (e) {}
+      // 웹 화면은 보안 규칙(CORS) 때문에 못 받아오는 곳은 전용 앱이 대신 받아옴
+      if (!txt && NA && typeof NA.fetchText === 'function') { txt = await new Promise((ok) => setTimeout(() => { try { ok(String(NA.fetchText(st.api) || '').trim()); } catch (e) { ok(''); } }, 0)); }
       let u = /^https?:\/\//.test(txt) ? txt.split(/\s/)[0] : '';
       if (!u) { const m = txt.match(/https?:\\?\/\\?\/[^"'\s]+\.m3u8[^"'\s]*/); if (m) u = m[0].replace(/\\\//g, '/'); }
       if (u) return u;
@@ -706,7 +709,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-22';
+const APP_VER = '20261219-25';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
