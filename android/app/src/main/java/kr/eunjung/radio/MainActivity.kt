@@ -151,6 +151,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         router.routes.firstOrNull { !it.isDefault && it.matchesSelector(selector) && it.name == deviceName }
 
     private fun maybeConnect() {
+        if (pending == null) return   // 틀 방송이 없으면 연결하지 않음(끊은 뒤 허브가 다시 붙지 않게)
         val s = castContext.sessionManager.currentCastSession
         if (s != null && s.isConnected && s.castDevice?.friendlyName == deviceName) return
         ensureConnected()
@@ -230,7 +231,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface fun disconnect() {
-            ui.post { castContext.sessionManager.endCurrentSession(true) }
+            ui.post { pending = null; gen++; warned = 0; castContext.sessionManager.endCurrentSession(true) }
         }
 
         @JavascriptInterface fun listDevices(): String {
