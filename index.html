@@ -8,8 +8,8 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="라디오">
-<title>라디오</title>
+<meta name="apple-mobile-web-app-title" content="둥이라디오">
+<title>둥이라디오</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -70,7 +70,7 @@
 </head>
 <body>
 <header>
-  <h1 id="title">라디오</h1>
+  <h1 id="title">둥이라디오</h1>
   <button id="origbtn" type="button" aria-label="원래 화면으로 바꾸기">원래 화면</button>
   <p id="status" role="status" aria-live="off">방송을 누르세요</p>
 </header>
@@ -142,8 +142,7 @@ window['__onGCastApiAvailable'] = function (ok) {
 const DEFAULT_STATIONS = [
   { id: 'cool',    name: 'KBS 쿨FM',   sub: '가요·음악', match: /kbs\s*(cool|쿨)\s*fm/i, url: '' },
   { id: 'classic', name: 'KBS 클래식FM', sub: '클래식',   match: /kbs\s*(classic|클래식)\s*fm/i, url: '' },
-  { id: 'fm4u',    name: 'MBC FM4U',   sub: '음악',     match: /mbc\s*fm4u/i,
-    api: 'https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=mfm', url: '' },
+  { id: 'fm4u',    name: 'MBC FM4U',   sub: '음악',     match: /mbc\s*fm4u/i, url: '' },
   { id: 'power',   name: 'SBS 파워FM', sub: '가요·토크', match: /sbs\s*(power|파워)\s*fm/i,
     api: 'https://apis.sbs.co.kr/play-api/1.0/onair/channel/S07?v_type=2&platform=pcweb&protocol=hls&ssl=Y&jwt-token=&rnd=1', url: '' },
 ];
@@ -188,10 +187,8 @@ async function resolveUrl(st) {
   }
   if (st.api) {
     try {
-      let txt = '';
-      try { const r = await fetch(st.api, { cache: 'no-store' }); txt = (await r.text()).trim(); } catch (e) {}
-      // 웹 화면은 보안 규칙(CORS) 때문에 못 받아오는 곳은 전용 앱이 대신 받아옴
-      if (!txt && NA && typeof NA.fetchText === 'function') { txt = await new Promise((ok) => setTimeout(() => { try { ok(String(NA.fetchText(st.api) || '').trim()); } catch (e) { ok(''); } }, 0)); }
+      const r = await fetch(st.api, { cache: 'no-store' });
+      const txt = (await r.text()).trim();
       let u = /^https?:\/\//.test(txt) ? txt.split(/\s/)[0] : '';
       if (!u) { const m = txt.match(/https?:\\?\/\\?\/[^"'\s]+\.m3u8[^"'\s]*/); if (m) u = m[0].replace(/\\\//g, '/'); }
       if (u) return u;
@@ -709,7 +706,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-23';
+const APP_VER = '20261219-22';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {

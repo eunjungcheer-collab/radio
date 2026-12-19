@@ -1,6 +1,6 @@
 {
-  "name": "라디오",
-  "short_name": "라디오",
+  "name": "둥이라디오",
+  "short_name": "둥이라디오",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
