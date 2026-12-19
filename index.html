@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#050810">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -11,61 +11,73 @@
 <meta name="apple-mobile-web-app-title" content="둥이라디오">
 <title>둥이라디오</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark; --bg1:#0b1220; --bg2:#050810; --card:#141c2e; --card2:#1b2540; --line:#3a4766; --ink:#f4f7ff; --sub:#b9c3dc; --gold:#ffd23f; --gold2:#ffb300; --red:#ff6b6b; --blue:#5aa9ff; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #000; color: #fff;
-    font-family: "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
-  body { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  header { padding: 14px 16px 6px; text-align: center; }
-  h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 1px; user-select: none; }
-  #status { margin: 6px 0 0; min-height: 40px; font-size: 22px; font-weight: 700; color: #ffd400; }
-  main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 12px 12px; }
-  button.station { flex: 1; min-height: 120px; border: 4px solid #fff; border-radius: 24px;
-    background: #111; color: #fff; font-size: 40px; font-weight: 900; line-height: 1.2; cursor: pointer; }
-  button.station small { display: block; margin-top: 6px; font-size: 22px; font-weight: 600; color: #ccc; }
-  button.station.on { background: #ffd400; color: #000; border-color: #ffd400; }
-  button.station.on small { color: #222; }
-  button.station:focus-visible, #stop:focus-visible, #setbtn:focus-visible { outline: 6px solid #4da3ff; outline-offset: 3px; }
-  #stop { min-height: 100px; border: 4px solid #ff5a5a; border-radius: 24px; background: #300;
-    color: #fff; font-size: 38px; font-weight: 900; cursor: pointer; }
-  footer { text-align: center; padding: 8px 12px 12px; position: sticky; bottom: 0; background: #000; border-top: 2px solid #333; }
-  #allwrap { padding: 4px 12px 16px; }
+  html, body { margin: 0; height: 100%; background: var(--bg2); color: var(--ink);
+    font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background: radial-gradient(120% 70% at 50% -10%, #1c2c52 0%, var(--bg1) 45%, var(--bg2) 100%) fixed; }
+  header { padding: 16px 16px 8px; text-align: center; }
+  h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 2px; user-select: none;
+    background: linear-gradient(90deg, #ffe58a, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #status { margin: 8px auto 0; min-height: 40px; max-width: 94%; font-size: 22px; font-weight: 700; color: var(--ink); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 8px 14px 14px; }
+  button.station { flex: 1; min-height: 120px; border: 2px solid var(--line); border-radius: 26px;
+    background: linear-gradient(160deg, var(--card2), var(--card)); color: var(--ink); font-size: 40px; font-weight: 900; line-height: 1.2; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); }
+  button.station small { display: block; margin-top: 6px; font-size: 22px; font-weight: 600; color: var(--sub); }
+  button.station.on { background: linear-gradient(160deg, var(--gold), var(--gold2)); color: #1a1200; border-color: #fff1b0; box-shadow: 0 0 28px rgba(255,200,40,.45); }
+  button.station.on small { color: #3a2c00; }
+  button.station:focus-visible, #stop:focus-visible, #setbtn:focus-visible, #padbtn:focus-visible { outline: 5px solid var(--blue); outline-offset: 3px; }
+  #stop { min-height: 100px; border: 2px solid var(--red); border-radius: 26px; background: linear-gradient(160deg, #4a1822, #2c0f16);
+    color: #fff; font-size: 38px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  footer { text-align: center; padding: 10px 12px 14px; position: sticky; bottom: 0; background: linear-gradient(180deg, rgba(5,8,16,0), var(--bg2) 30%); border-top: 1px solid #222c47; }
+  #allwrap { padding: 4px 14px 16px; }
   #allwrap h2 { font-size: 28px; margin: 12px 0 8px; }
-  #q { width: 100%; font-size: 26px; padding: 14px; border-radius: 16px; border: 3px solid #fff; background: #111; color: #fff; }
+  #q { width: 100%; font-size: 26px; padding: 14px 16px; border-radius: 18px; border: 2px solid var(--line); background: var(--card); color: var(--ink); }
   #all { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
-  button.item { min-height: 76px; text-align: left; padding: 10px 16px; border: 3px solid #888; border-radius: 16px;
-    background: #111; color: #fff; font-size: 28px; font-weight: 800; cursor: pointer; }
-  button.item small { display: block; font-size: 18px; font-weight: 500; color: #bbb; }
-  button.item.on { background: #ffd400; color: #000; border-color: #ffd400; }
-  button.item.on small { color: #222; }
-  button.item:focus-visible { outline: 6px solid #4da3ff; outline-offset: 3px; }
-  #allmsg { font-size: 20px; color: #ccc; }
+  button.item { min-height: 76px; text-align: left; padding: 10px 18px; border: 2px solid var(--line); border-radius: 18px;
+    background: linear-gradient(160deg, var(--card2), var(--card)); color: var(--ink); font-size: 28px; font-weight: 800; cursor: pointer; }
+  button.item small { display: block; font-size: 18px; font-weight: 500; color: var(--sub); }
+  button.item.on { background: linear-gradient(160deg, var(--gold), var(--gold2)); color: #1a1200; border-color: #fff1b0; }
+  button.item.on small { color: #3a2c00; }
+  button.item:focus-visible { outline: 5px solid var(--blue); outline-offset: 3px; }
+  #allmsg { font-size: 20px; color: var(--sub); }
   #pad { display: none; }
-  #origbtn { display: none; position: absolute; top: 4px; right: 8px; height: 38px; padding: 0 12px; border: 2px solid #888; border-radius: 12px; background: #1a1a1a; color: #ddd; font-size: 16px; font-weight: 700; z-index: 5; }
+  #origbtn { display: none; position: absolute; top: 6px; right: 10px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,255,255,.07); color: var(--sub); font-size: 15px; font-weight: 700; z-index: 5; }
   body.pad #origbtn { display: block; } body.pad header { position: relative; }
   body.pad { overflow: hidden; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   body.pad #list, body.pad #allwrap, body.pad footer { display: none; }
-  body.pad #pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 100vw; gap: 10px; flex: 1; padding: 6px 10px 10px; min-height: 0; }
-  body.pad header { padding: 6px 10px 2px; height: 64px; flex: none; overflow: hidden; }   /* 높이 고정: 안내 문구가 길어져도 번호판 위치가 안 밀림 */
-  body.pad h1 { font-size: 20px; line-height: 26px; } body.pad #status { font-size: 20px; line-height: 28px; height: 28px; min-height: 28px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pad button { min-width: 0; overflow: hidden; -webkit-touch-callout: none; touch-action: manipulation; border: 4px solid #fff; border-radius: 22px; background: #111; color: #fff; font-weight: 900; cursor: pointer; padding: 0; min-height: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
-  #pad button b { font-size: 15vmin; font-weight: 900; }
-  #pad button small { font-size: 3.6vmin; font-weight: 700; color: #ccc; margin-top: 4px; padding: 0 4px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #pad button.on { background: #ffd400; color: #000; border-color: #ffd400; } #pad button.on small { color: #222; }
-  #pad button.empty { border-color: #444; color: #666; }
-  #pad button.ctl { border-color: #888; } #pad button.ctl b { font-size: 11vmin; }
-  #pad button.zero { border-color: #ff5a5a; background: #300; }
-  #pad button.holding { border-color: #ffd400; transform: scale(.96); background: #333; transition: transform .8s linear, background .8s linear; }
+  body.pad #pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 100vw; gap: 12px; flex: 1; padding: 8px 14px 14px; min-height: 0; }
+  body.pad header { padding: 8px 10px 2px; height: 68px; flex: none; overflow: hidden; }   /* 높이 고정: 안내 문구가 길어져도 번호판 위치가 안 밀림 */
+  body.pad h1 { font-size: 20px; line-height: 26px; } body.pad #status { font-size: 20px; line-height: 28px; height: 28px; min-height: 28px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--gold); }
+  #pad button { min-width: 0; overflow: hidden; position: relative; -webkit-touch-callout: none; touch-action: manipulation; border: 2px solid var(--line); border-radius: 26px;
+    background: linear-gradient(160deg, var(--card2), var(--card)); color: var(--ink); font-weight: 900; cursor: pointer; padding: 0; min-height: 0;
+    box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.1);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; transition: transform .15s, box-shadow .15s; }
+  #pad button b { font-size: 15vmin; font-weight: 900; text-shadow: 0 2px 10px rgba(90,169,255,.35); }
+  #pad button small { font-size: 3.6vmin; font-weight: 700; color: var(--sub); margin-top: 4px; padding: 0 6px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #pad button.on { background: linear-gradient(160deg, var(--gold), var(--gold2)); color: #1a1200; border-color: #fff1b0; box-shadow: 0 0 30px rgba(255,200,40,.5), 0 6px 16px rgba(0,0,0,.5); }
+  #pad button.on b { text-shadow: none; } #pad button.on small { color: #3a2c00; }
+  #pad button.on::after { content: ""; position: absolute; right: 12px; top: 12px; width: 22px; height: 18px;
+    background: linear-gradient(#1a1200,#1a1200) 0 100%/5px 40% no-repeat, linear-gradient(#1a1200,#1a1200) 8px 100%/5px 90% no-repeat, linear-gradient(#1a1200,#1a1200) 16px 100%/5px 60% no-repeat; animation: eq 1s ease-in-out infinite alternate; }
+  @keyframes eq { 0%{ background-size:5px 30%,5px 90%,5px 50%; } 100%{ background-size:5px 90%,5px 40%,5px 100%; } }
+  @media (prefers-reduced-motion: reduce) { #pad button.on::after { animation: none; } }
+  #pad button.empty { border-color: #2a3350; background: #0e1424; color: #56627f; box-shadow: none; } #pad button.empty b { text-shadow: none; }
+  #pad button.ctl { border-color: #55638a; } #pad button.ctl b { font-size: 11vmin; }
+  #pad button.zero { border-color: var(--red); background: linear-gradient(160deg, #4a1822, #2c0f16); }
+  #pad button.holding { border-color: var(--gold); transform: scale(.95); background: #2a3150; box-shadow: 0 0 24px rgba(255,210,63,.45); transition: transform .8s linear, background .8s linear; }
   #pad button.holding.num { background: #5a4a00; }
-  #setbtn { background: none; border: 0; color: #888; font-size: 16px; padding: 10px; }
-  #panel { display: none; padding: 12px; background: #111; border-top: 2px solid #444; }
-  #panel.open { display: block; position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: #111; padding: 16px 16px 40px; }
-  #closep { width: 100%; min-height: 64px; font-size: 24px; font-weight: 800; border-radius: 14px; border: 3px solid #fff; background: #222; color: #fff; margin: 0 0 12px; }
-  #panel label { display: block; margin: 10px 0 4px; font-size: 16px; color: #ddd; }
-  #panel input { width: 100%; font-size: 15px; padding: 8px; border-radius: 8px; border: 1px solid #666; background: #000; color: #fff; }
-  #panel button { margin: 12px 8px 0 0; padding: 10px 16px; font-size: 16px; border-radius: 10px; border: 1px solid #888; background: #222; color: #fff; }
-  .hint { font-size: 14px; color: #aaa; margin-top: 8px; }
+  #setbtn { background: none; border: 0; color: #7d89a8; font-size: 16px; padding: 10px; }
+  #padbtn { border: 2px solid var(--gold) !important; background: rgba(255,210,63,.08) !important; color: var(--gold) !important; }
+  #panel { display: none; padding: 12px; background: var(--bg1); border-top: 1px solid var(--line); }
+  #panel.open { display: block; position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg1); padding: 16px 16px 40px; }
+  #closep { width: 100%; min-height: 64px; font-size: 24px; font-weight: 800; border-radius: 18px; border: 2px solid var(--line); background: var(--card2); color: var(--ink); margin: 0 0 12px; }
+  #panel h2 { color: var(--gold); }
+  #panel label { display: block; margin: 10px 0 4px; font-size: 16px; color: #dbe2f5; line-height: 1.5; }
+  #panel input { width: 100%; font-size: 15px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #070b16; color: var(--ink); }
+  #panel button { margin: 12px 8px 0 0; padding: 10px 18px; font-size: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); }
+  .hint { font-size: 14px; color: var(--sub); margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -87,7 +99,7 @@
 
 <footer>
   <button id="stop" type="button" aria-label="멈춤. 소리를 끕니다" style="width:calc(100% - 24px)">■ 멈춤</button>
-  <button id="padbtn" type="button" style="width:calc(100% - 24px);min-height:64px;margin:8px 12px 0;border:3px solid #ffd400;border-radius:18px;background:#222;color:#ffd400;font-size:26px;font-weight:800">번호판 화면으로 돌아가기</button>
+  <button id="padbtn" type="button" style="width:calc(100% - 24px);min-height:64px;margin:8px 12px 0;border-radius:20px;font-size:26px;font-weight:800">번호판 화면으로 돌아가기</button>
   <button id="setbtn" type="button" aria-label="설정, 방송 주소 수정">설정</button>
 </footer>
 
@@ -729,7 +741,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-31';
+const APP_VER = '20261219-32';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
