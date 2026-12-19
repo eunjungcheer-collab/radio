@@ -219,6 +219,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
+        // 웹 화면이 못 받아오는 주소(MBC 등)를 앱이 대신 받아 글자로 돌려줌
+        @JavascriptInterface fun fetchText(u: String): String {
+            return try {
+                val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 6000; c.readTimeout = 6000
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                c.setRequestProperty("Referer", "https://www.imbc.com/")
+                val body = c.inputStream.bufferedReader().use { it.readText() }
+                c.disconnect(); body.take(4000)
+            } catch (e: Exception) { "" }
+        }
+
         @JavascriptInterface fun exit() { ui.post { moveTaskToBack(true) } }
 
         @JavascriptInterface fun stop() {
