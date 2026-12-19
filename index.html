@@ -139,11 +139,12 @@ window['__onGCastApiAvailable'] = function (ok) {
 /* ===== 방송국 목록 =====
    api  : 접속할 때마다 최신 주소를 알려 주는 조회 주소 (먼저 시도)
    url  : 직접 주소 (조회 실패 시 사용). 주소가 바뀌면 설정 화면에서 고칠 수 있음 */
+const STREAMS_URL = 'https://raw.githubusercontent.com/eunjungcheer-collab/radio/data/streams.json';
 const DEFAULT_STATIONS = [
   { id: 'cool',    name: 'KBS 쿨FM',   sub: '가요·음악', match: /kbs\s*(cool|쿨)\s*fm/i, url: '' },
   { id: 'classic', name: 'KBS 클래식FM', sub: '클래식',   match: /kbs\s*(classic|클래식)\s*fm/i, url: '' },
   { id: 'fm4u',    name: 'MBC FM4U',   sub: '음악',     match: /mbc\s*fm4u/i,
-    api: 'https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=mfm', url: '' },
+    api: 'https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=mfm', key: 'mbc', url: '' },
   { id: 'power',   name: 'SBS 파워FM', sub: '가요·토크', match: /sbs\s*(power|파워)\s*fm/i,
     api: 'https://apis.sbs.co.kr/play-api/1.0/onair/channel/S07?v_type=2&platform=pcweb&protocol=hls&ssl=Y&jwt-token=&rnd=1', url: '' },
 ];
@@ -191,6 +192,7 @@ async function resolveUrl(st) {
       let txt = '';
       try { const r = await fetch(st.api, { cache: 'no-store' }); txt = (await r.text()).trim(); } catch (e) {}
       // 웹 화면은 보안 규칙(CORS) 때문에 못 받아오는 곳은 전용 앱이 대신 받아옴
+      if (!txt && !NA && st.key) { try { const j = await (await fetch(STREAMS_URL, { cache: 'no-store' })).json(); const su = j && j[st.key]; if (su && /^https?:\/\//.test(su)) return su; } catch (e) {} }   // 아이폰·크롬: 자동 수집 서버(주기적으로 갱신)에서 받아옴
       if (!txt && NA && typeof NA.fetchText === 'function') { txt = await new Promise((ok) => setTimeout(() => { try { ok(String(NA.fetchText(st.api) || '').trim()); } catch (e) { ok(''); } }, 0)); }
       if (st.pick) { const pm = txt.match(st.pick); if (pm && /^https?:\/\//.test(pm[1])) return pm[1]; }   // 홈페이지에서 방송 주소만 뽑아냄
       let u = /^https?:\/\//.test(txt) ? txt.split(/\s/)[0] : '';
@@ -362,6 +364,12 @@ function ctype(url, st) {
   return ((st && st.codec && /aac/i.test(st.codec)) || /\.aac(\?|$)/i.test(url)) ? 'audio/aac' : 'audio/mpeg';
 }
 
+try {
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('nexttrack', () => go(pIdx + 1));
+    navigator.mediaSession.setActionHandler('previoustrack', () => go(pIdx < 0 ? presets.length - 1 : pIdx - 1));
+  }
+} catch (e) {}
 function playLocal(st, url) {
   try {
     if (isHls(url) && window.Hls && Hls.isSupported()) {
@@ -711,7 +719,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-26';
+const APP_VER = '20261219-27';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
