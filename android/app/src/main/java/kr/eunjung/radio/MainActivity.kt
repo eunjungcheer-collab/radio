@@ -163,16 +163,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private var lastVol = 0L
+    private var lastVolKey = 0
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
         if ((e.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || e.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) &&
             e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
             val now = System.currentTimeMillis()
-            if (now - lastVol < 600) {   // 볼륨 버튼 두 번 빠르게 → 켜짐/꺼짐
+            if (now - lastVol < 700 && lastVolKey == e.keyCode) {   // 같은 볼륨 버튼 두 번 빠르게
                 lastVol = 0L
-                ui.post { web.evaluateJavascript("window.onToggle && window.onToggle()", null) }
+                val dir = if (e.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) "up" else "down"   // 위=멈춤, 아래=폰 홈으로 나가기
+                ui.post { web.evaluateJavascript("window.onVol && window.onVol('" + dir + "')", null) }
                 return true
             }
-            lastVol = now
+            lastVol = now; lastVolKey = e.keyCode
         }
         return super.dispatchKeyEvent(e)
     }
