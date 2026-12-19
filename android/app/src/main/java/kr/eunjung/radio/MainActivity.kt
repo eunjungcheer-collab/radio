@@ -238,7 +238,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
                 c.setRequestProperty("Referer", "https://www.imbc.com/")
                 val body = c.inputStream.bufferedReader().use { it.readText() }
-                c.disconnect(); body.take(4000)
+                c.disconnect(); body.take(400000)
             } catch (e: Exception) { "" }
         }
 

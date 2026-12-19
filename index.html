@@ -192,6 +192,7 @@ async function resolveUrl(st) {
       try { const r = await fetch(st.api, { cache: 'no-store' }); txt = (await r.text()).trim(); } catch (e) {}
       // 웹 화면은 보안 규칙(CORS) 때문에 못 받아오는 곳은 전용 앱이 대신 받아옴
       if (!txt && NA && typeof NA.fetchText === 'function') { txt = await new Promise((ok) => setTimeout(() => { try { ok(String(NA.fetchText(st.api) || '').trim()); } catch (e) { ok(''); } }, 0)); }
+      if (st.pick) { const pm = txt.match(st.pick); if (pm && /^https?:\/\//.test(pm[1])) return pm[1]; }   // 홈페이지에서 방송 주소만 뽑아냄
       let u = /^https?:\/\//.test(txt) ? txt.split(/\s/)[0] : '';
       if (!u) { const m = txt.match(/https?:\\?\/\\?\/[^"'\s]+\.m3u8[^"'\s]*/); if (m) u = m[0].replace(/\\\//g, '/'); }
       if (u) return u;
@@ -555,7 +556,8 @@ function loadCustom() { try { const a = JSON.parse(localStorage.getItem(CKEY) ||
 function saveCustom(a) { try { localStorage.setItem(CKEY, JSON.stringify(a)); } catch (e) {} }
 // 원음방송(WBS) 공식 홈페이지의 지역별 실시간 방송 주소 (https, mp3)
 const WBS = [
-  { id: 'wbs_seoul', name: '원음방송', sub: '종교·원불교', url: 'https://wbsradio.kr/wbs-seoul' },
+  { id: 'wbs_seoul', name: '원음방송', sub: '종교·원불교', url: 'https://wbsradio.kr/wbs-seoul',
+    api: 'https://wbsi.kr/onair_radio.php', pick: /data-stream="([^"]+)"/ },   // 주소가 바뀌어도 홈페이지에서 새로 받아옴(전용 앱), 실패하면 이 주소 사용
 ];
 let allList = loadCustom().concat(WBS);
 
@@ -709,7 +711,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-25';
+const APP_VER = '20261219-26';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
