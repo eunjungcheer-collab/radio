@@ -51,6 +51,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private var pending: Pair<Array<MediaQueueItem>, Int>? = null
     private var connecting = false
+    private var failCount = 0
+    private var gen = 0
     private var backCount = 0
     private var lastBack = 0L
 
@@ -61,12 +63,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private val sessionListener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarting(s: CastSession) {}
-        override fun onSessionStarted(s: CastSession, id: String) { connecting = false; flush() }
-        override fun onSessionStartFailed(s: CastSession, e: Int) { connecting = false; notify("스피커에 연결하지 못했습니다") }
+        override fun onSessionStarted(s: CastSession, id: String) { connecting = false; failCount = 0; flush() }
+        override fun onSessionStartFailed(s: CastSession, e: Int) {
+            connecting = false
+            failCount++
+            // 첫 접속이 순간적으로 실패하는 일이 잦아 조용히 두 번 더 시도하고, 그래도 안 될 때만 알림
+            if (failCount <= 2) ui.postDelayed({ if (pending != null) ensureConnected() }, 1500)
+            else { failCount = 0; if (pending != null) notify("스피커에 연결하지 못했습니다") }
+        }
         override fun onSessionEnding(s: CastSession) {}
         override fun onSessionEnded(s: CastSession, e: Int) { connecting = false; if (pending != null) ui.postDelayed({ ensureConnected() }, 500) }
         override fun onSessionResuming(s: CastSession, id: String) {}
-        override fun onSessionResumed(s: CastSession, was: Boolean) { connecting = false; flush() }
+        override fun onSessionResumed(s: CastSession, was: Boolean) { connecting = false; failCount = 0; flush() }
         override fun onSessionResumeFailed(s: CastSession, e: Int) { connecting = false }
         override fun onSessionSuspended(s: CastSession, r: Int) {}
     }
@@ -194,9 +202,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             ui.post {
                 pending = Pair(items, start)
+                val my = ++gen
                 ensureConnected()
                 ui.postDelayed({
-                    if (pending != null) notify("스피커를 찾지 못했습니다. 와이파이와 스피커 전원을 확인해 주세요")
+                    if (my == gen && pending != null) notify("스피커를 찾지 못했습니다. 와이파이와 스피커 전원을 확인해 주세요")
                 }, 20000)
             }
         }
