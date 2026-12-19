@@ -527,8 +527,9 @@ function goPhoneHome() {
   else if (NA) speak('앱이 옛 버전입니다. 새 앱을 다시 설치해 주세요');
   else speak('이 화면에서는 직접 나갈 수 없습니다. 폰의 홈 버튼을 눌러 주세요. 방송은 계속 나옵니다');   // 창을 닫으면 방송이 멈출 수 있어 닫지 않음
 }
-// 전용 앱: 볼륨 버튼을 빠르게 두 번 누르면 켜짐/꺼짐 (앱 화면이 켜져 있을 때)
-window.onToggle = () => {
+// 전용 앱: 볼륨 버튼을 빠르게 두 번 누르면 폰 홈 화면으로 나감 (앱 화면이 켜져 있을 때)
+window.onToggle = () => { goPhoneHome(); };   // 볼륨 버튼 두 번 = 폰 홈 화면으로 나가기(방송은 계속)
+window.onToggleOld = () => {
   if (current) { speak('멈춥니다'); stopAll(); return; }
   let last = null; try { last = localStorage.getItem('radio_last_v1'); } catch (e) {}
   const li = presets.findIndex((x) => x.id === last);
@@ -727,7 +728,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-29';
+const APP_VER = '20261219-30';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
