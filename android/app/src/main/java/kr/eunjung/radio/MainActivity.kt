@@ -52,6 +52,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var pending: Pair<Array<MediaQueueItem>, Int>? = null
     private var connecting = false
     private var failCount = 0
+    private var playing = false      // 허브에서 방송이 나오는 중
+    private var expectEnd = false    // 사용자가 멈추거나 끊어서 연결이 끝나는 경우
+    private var lostWarned = false   // 끊김을 이미 알렸는지
     private var gen = 0
     private var backCount = 0
     private var lastBack = 0L
@@ -72,22 +75,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             else { failCount = 0; if (pending != null) warnOnce() }
         }
         override fun onSessionEnding(s: CastSession) {}
-        override fun onSessionEnded(s: CastSession, e: Int) { connecting = false; if (pending != null) ui.postDelayed({ ensureConnected() }, 500) }
+        override fun onSessionEnded(s: CastSession, e: Int) {
+            connecting = false
+            if (!expectEnd && playing && !lostWarned) notify("스피커 연결이 끊겼습니다. 스피커 전원과 와이파이를 확인하고, 연결되면 번호를 다시 눌러 주세요")
+            expectEnd = false; playing = false; lostWarned = false
+            if (pending != null) ui.postDelayed({ ensureConnected() }, 500)
+        }
         override fun onSessionResuming(s: CastSession, id: String) {}
         override fun onSessionResumed(s: CastSession, was: Boolean) {
             connecting = false; failCount = 0; flush()
+            if (lostWarned) { lostWarned = false; notify("스피커에 다시 연결되었습니다") }
             // 앱을 다시 열었을 때 재생 중인 방송이 없는데 허브 연결만 남아 있으면 정리해서 허브가 시계 화면으로 돌아가게 함
             ui.postDelayed({
                 val cs = castContext.sessionManager.currentCastSession
                 val st = cs?.remoteMediaClient?.playerState
                 if (pending == null && cs != null && cs.isConnected &&
                     (st == null || st == MediaStatus.PLAYER_STATE_IDLE || st == MediaStatus.PLAYER_STATE_UNKNOWN)) {
-                    castContext.sessionManager.endCurrentSession(true)
+                    expectEnd = true; castContext.sessionManager.endCurrentSession(true)
                 }
             }, 2500)
         }
         override fun onSessionResumeFailed(s: CastSession, e: Int) { connecting = false }
-        override fun onSessionSuspended(s: CastSession, r: Int) {}
+        override fun onSessionSuspended(s: CastSession, r: Int) {
+            if (playing && !expectEnd && !lostWarned) { lostWarned = true; notify("스피커 연결이 끊겼습니다. 스피커 전원과 와이파이를 확인해 주세요. 방송이 안 나오면 연결된 뒤 번호를 다시 눌러 주세요") }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -172,7 +183,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val sess = castContext.sessionManager.currentCastSession
         if (sess != null && sess.isConnected) {
             if (sess.castDevice?.friendlyName == deviceName) { flush(); return }
-            castContext.sessionManager.endCurrentSession(true)   // 다른 스피커에 붙어 있으면 끊고 다시 연결
+            expectEnd = true; castContext.sessionManager.endCurrentSession(true)   // 다른 스피커에 붙어 있으면 끊고 다시 연결
             return
         }
         if (connecting) return
@@ -194,7 +205,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun flush() {
         val p = pending ?: return
         val client = castContext.sessionManager.currentCastSession?.remoteMediaClient ?: return
-        pending = null
+        pending = null; playing = true; lostWarned = false
         if (warned > 0) { warned = 0; notify("스피커에 연결되었습니다. 방송을 시작합니다") }
         @Suppress("DEPRECATION")
         client.queueLoad(p.first, p.second, MediaStatus.REPEAT_MODE_REPEAT_ALL, null)
@@ -246,7 +257,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface fun stop() {
             ui.post {
-                pending = null; gen++; warned = 0
+                pending = null; gen++; warned = 0; expectEnd = true; playing = false
                 castContext.sessionManager.currentCastSession?.remoteMediaClient?.stop()
                 // 멈추면 허브 연결도 끝내서 허브가 원래 대기화면(시계)으로 돌아가게 함. 다음 방송 선택 때 자동으로 다시 연결됨
                 ui.postDelayed({ castContext.sessionManager.endCurrentSession(true) }, 400)
@@ -254,7 +265,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface fun disconnect() {
-            ui.post { pending = null; gen++; warned = 0; castContext.sessionManager.endCurrentSession(true) }
+            ui.post { pending = null; gen++; warned = 0; expectEnd = true; playing = false; castContext.sessionManager.endCurrentSession(true) }
         }
 
         @JavascriptInterface fun listDevices(): String {
