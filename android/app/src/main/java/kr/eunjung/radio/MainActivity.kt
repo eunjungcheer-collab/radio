@@ -221,7 +221,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface fun exit() { ui.post { moveTaskToBack(true) } }
 
         @JavascriptInterface fun stop() {
-            ui.post { castContext.sessionManager.currentCastSession?.remoteMediaClient?.stop() }
+            ui.post {
+                pending = null; gen++; warned = 0
+                castContext.sessionManager.currentCastSession?.remoteMediaClient?.stop()
+                // 멈추면 허브 연결도 끝내서 허브가 원래 대기화면(시계)으로 돌아가게 함. 다음 방송 선택 때 자동으로 다시 연결됨
+                ui.postDelayed({ castContext.sessionManager.endCurrentSession(true) }, 400)
+            }
         }
 
         @JavascriptInterface fun disconnect() {
