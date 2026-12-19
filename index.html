@@ -550,7 +550,15 @@ const HOSTS = ['https://all.api.radio-browser.info', 'https://de1.api.radio-brow
 const CKEY = 'radio_custom_v1';   // 직접 추가한 방송
 function loadCustom() { try { const a = JSON.parse(localStorage.getItem(CKEY) || '[]'); return Array.isArray(a) ? a.filter((x) => x && x.id && x.name && x.url) : []; } catch (e) { return []; } }
 function saveCustom(a) { try { localStorage.setItem(CKEY, JSON.stringify(a)); } catch (e) {} }
-let allList = loadCustom();
+// 원음방송(WBS) 공식 홈페이지의 지역별 실시간 방송 주소 (https, mp3)
+const WBS = [
+  { id: 'wbs_seoul', name: '원음방송 서울 89.7', sub: '종교·원불교', url: 'https://wbsradio.kr/wbs-seoul' },
+  { id: 'wbs_busan', name: '원음방송 부산 104.9', sub: '종교·원불교', url: 'https://wbsradio2.kr/wbs-b' },
+  { id: 'wbs_daegu', name: '원음방송 대구 98.3', sub: '종교·원불교', url: 'https://wbsradio2.kr/wbs-d' },
+  { id: 'wbs_gwangju', name: '원음방송 광주 107.9', sub: '종교·원불교', url: 'https://wbsradio2.kr/wbs-g' },
+  { id: 'wbs_jeonbuk', name: '원음방송 전북 97.9', sub: '종교·원불교', url: 'https://wbsradio2.kr/wbs-j' },
+];
+let allList = loadCustom().concat(WBS);
 
 async function fetchAll() {
   const path = '/json/stations/search?countrycode=KR&hidebroken=true&order=clickcount&reverse=true&limit=1000';
@@ -599,7 +607,7 @@ function renderAll() {
   if (raw) { try { localStorage.setItem(ALL_KEY, JSON.stringify(raw)); } catch (e) {} }
   else { try { raw = JSON.parse(localStorage.getItem(ALL_KEY) || 'null'); } catch (e) {} }
   if (!raw) { $('#allmsg').textContent = '전체 방송을 불러오지 못했습니다. 인터넷을 확인하고 다시 열어 주세요'; fillPresets(); refreshPad(); renderAll(); listResolve(); return; }
-  allList = loadCustom().concat(cleanList(raw));
+  allList = loadCustom().concat(WBS, cleanList(raw));
   fillPresets(); refreshPad();
   renderAll();
   listResolve();
@@ -702,7 +710,7 @@ $('#reset').addEventListener('click', () => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261219-19';
+const APP_VER = '20261219-20';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
