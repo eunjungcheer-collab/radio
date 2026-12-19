@@ -74,7 +74,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         override fun onSessionEnding(s: CastSession) {}
         override fun onSessionEnded(s: CastSession, e: Int) { connecting = false; if (pending != null) ui.postDelayed({ ensureConnected() }, 500) }
         override fun onSessionResuming(s: CastSession, id: String) {}
-        override fun onSessionResumed(s: CastSession, was: Boolean) { connecting = false; failCount = 0; flush() }
+        override fun onSessionResumed(s: CastSession, was: Boolean) {
+            connecting = false; failCount = 0; flush()
+            // 앱을 다시 열었을 때 재생 중인 방송이 없는데 허브 연결만 남아 있으면 정리해서 허브가 시계 화면으로 돌아가게 함
+            ui.postDelayed({
+                val cs = castContext.sessionManager.currentCastSession
+                val st = cs?.remoteMediaClient?.playerState
+                if (pending == null && cs != null && cs.isConnected &&
+                    (st == null || st == MediaStatus.PLAYER_STATE_IDLE || st == MediaStatus.PLAYER_STATE_UNKNOWN)) {
+                    castContext.sessionManager.endCurrentSession(true)
+                }
+            }, 2500)
+        }
         override fun onSessionResumeFailed(s: CastSession, e: Int) { connecting = false }
         override fun onSessionSuspended(s: CastSession, r: Int) {}
     }
