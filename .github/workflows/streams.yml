@@ -1,0 +1,19 @@
+name: streams
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/streams.py
+      - name: publish to data branch
+        run: |
+          mkdir /tmp/pub && cp streams.json /tmp/pub/ && cd /tmp/pub
+          git init -q -b data && git add streams.json
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "streams"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
