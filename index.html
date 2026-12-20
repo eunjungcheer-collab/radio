@@ -45,6 +45,8 @@
   #allmsg { font-size: 20px; color: var(--sub); }
   #pad { display: none; }
   #origbtn { display: none; position: absolute; top: 6px; right: 10px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,255,255,.07); color: var(--sub); font-size: 15px; font-weight: 700; z-index: 5; }
+  #schedbtn { display: none; position: absolute; top: 6px; left: 10px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,255,255,.07); color: var(--sub); font-size: 15px; font-weight: 700; z-index: 5; }
+  body.pad #schedbtn { display: block; }
   body.pad #origbtn { display: block; } body.pad header { position: relative; }
   body.pad { overflow: hidden; height: 100dvh; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   body.pad #list, body.pad #allwrap, body.pad footer { display: none; }
@@ -83,6 +85,7 @@
 <body>
 <header>
   <h1 id="title">둥이라디오</h1>
+  <button id="schedbtn" type="button" aria-label="방송 예약">⏰ 예약</button>
   <button id="origbtn" type="button" aria-label="원래 화면으로 바꾸기">원래 화면</button>
   <p id="status" role="status" aria-live="off">방송을 누르세요</p>
 </header>
@@ -724,6 +727,7 @@ function fillNaDev() {
   if (cur) sel.value = cur;
 }
 $('#setbtn').addEventListener('click', () => { fillNaDev(); renderCustom(); buildFields(); $('#panel').classList.add('open'); $('#panel').scrollTop = 0; });
+$('#schedbtn').addEventListener('click', () => { fillNaDev(); renderCustom(); buildFields(); $('#panel').classList.add('open'); const h = [...document.querySelectorAll('#panel h2')].find((x) => x.textContent === '방송 예약'); if (h) h.scrollIntoView(); });
 $('#closep').addEventListener('click', () => $('#panel').classList.remove('open'));
 $('#save').addEventListener('click', () => {
   overrides = {};
@@ -825,7 +829,7 @@ setTimeout(() => {
 try { refreshPad(); } catch (e) {}
 setTimeout(() => { try { speakScreen(); } catch (e) {} }, 800);   // 앱을 열 때 지금 화면 안내(설정으로 켠 경우만)
 /* 새 버전 자동 반영: 서버의 version.txt 와 다르면 캐시를 피해 새 주소로 다시 열기 */
-const APP_VER = '20261220-33';
+const APP_VER = '20261220-34';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   t = (t || '').trim();
   if (t && t !== APP_VER) {
